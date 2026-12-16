@@ -531,7 +531,8 @@
     host.appendChild(renderKeyerSection(s, ch, open.includes(sections.length)));
     host.appendChild(section('Custom CSS', 'advanced', [{ p: 'customCss', l: 'CSS — targets .ce-alert, .ce-title, .ce-heading, .ce-body, .ce-footer, .ce-pill, .ce-badge img', t: 'textarea', full: true, ph: '.ce-title { font-style: italic; }\n.ce-badge img { animation: spin 4s linear infinite; }' }], s, ch, open.includes(sections.length + 1)));
     // Remember which sections are open across re-renders.
-    $$('details', host).forEach((d, i) => d.addEventListener('toggle', () => { host.dataset.open = JSON.stringify($$('details', host).map((x, j) => x.open ? j : -1).filter(j => j >= 0)); }));
+    const tops = () => [...host.children].filter(x => x.tagName === 'DETAILS'); // only the sections themselves (not details inside them)
+    tops().forEach(d => d.addEventListener('toggle', () => { host.dataset.open = JSON.stringify(tops().map((x, j) => x.open ? j : -1).filter(j => j >= 0)); }));
   }
 
   // ============================================================ background remover UI
@@ -560,7 +561,15 @@
       body.appendChild(h); return det;
     }
 
+    // Keep the background: no removal for this file (and no automatic removal when it's first picked).
+    body.appendChild(field(s, { p: 'media.keepBg', l: '🖼 Keep the background (don’t remove it)', t: 'checkbox', full: true }, (p, v) => {
+      if (v) { k.mode = 'none'; k.checked = true; toast('Background kept — the file plays as it is'); }
+      ch('media.key.mode', k.mode); // redraws this section (kept open) and the preview
+    }));
+    body.appendChild(field(config.alerts, { p: 'autoRemoveBg', l: 'When I pick a new file, remove a solid background automatically', t: 'checkbox', full: true }, () => edited('alerts')));
+    if (m.keepBg) k.mode = 'none';
     // First time a file is used: if it has a flat background (green screen, magenta, black…) remove it automatically.
+    if (!k.checked && (m.keepBg || config.alerts.autoRemoveBg === false)) k.checked = true;
     if (!k.checked) {
       k.checked = true;
       const url = m.url;
@@ -588,8 +597,9 @@
       <span class="grow"></span><button class="sm" data-a="bake" title="Needs ffmpeg installed">Bake to transparent WebM</button>`;
     body.appendChild(tools);
 
-    add({ p: 'media.key.mode', l: 'Background remover', t: 'select', o: [['none', 'Off'], ['chroma', 'Colour key (green/blue/any colour)'], ['black', 'Remove black (luma key)'], ['white', 'Remove white'], ['screen', 'Screen blend (glows/fire on black)']] });
-    if (k.mode === 'chroma') {
+    if (m.keepBg) { const h = document.createElement('p'); h.className = 'hint full'; h.textContent = 'The background is kept, so the remover settings are hidden. Untick “Keep the background” to remove it.'; body.appendChild(h); }
+    if (!m.keepBg) add({ p: 'media.key.mode', l: 'Background remover', t: 'select', o: [['none', 'Off'], ['chroma', 'Colour key (green/blue/any colour)'], ['black', 'Remove black (luma key)'], ['white', 'Remove white'], ['screen', 'Screen blend (glows/fire on black)']] });
+    if (k.mode === 'chroma' && !m.keepBg) {
       add({ p: 'media.key.auto', l: 'Detect key colour automatically', t: 'checkbox' });
       add({ p: 'media.key.color', l: 'Key colour', t: 'color' });
       add({ p: 'media.key.similarity', l: 'Similarity (how much to remove)', t: 'range', min: 0.01, max: 1, step: 0.01 });
@@ -637,6 +647,7 @@
       toast('Removing ' + hex);
     });
     function setKey(mode, color, auto) {
+      if (m.keepBg && mode !== 'none') { m.keepBg = false; toast('Removing the background again'); }
       k.mode = mode; if (color) k.color = color; k.auto = !!auto;
       if (mode === 'black' || mode === 'white') { k.threshold = k.threshold || 0.12; k.softness = k.softness || 0.1; }
       ch('media.key.mode', mode);

@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.25.2",
+  "version": "1.25.3",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -16,6 +16,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.25.3": "Alerts: tick 🖼 Keep the background on any animation to play it exactly as it is, or switch off automatic background removal for new files. Editor sections now stay open correctly when you change settings.",
     "1.25.2": "Fixed: Stop Cheevo Studio (and other yes/no questions) now ask inside the page, so they work in OBS docks and app browsers that block pop-ups. Cleanup: removed leftover options and text from features this edition doesn't have.",
     "1.25.1": "Tracker-only edition: Setup, Themes, Alerts, Overlays, Focus and Media — no Twitch, chat or chatbot."
   }
