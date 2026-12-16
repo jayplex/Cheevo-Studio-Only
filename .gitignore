@@ -1,0 +1,12 @@
+config.json
+config.json.tmp
+stream-labels/*
+!stream-labels/.gitkeep
+node_modules/
+.update-backup/
+.update-manifest.json
+.tracker-state.json
+*.update-tmp
+cheevo-studio.log
+.update-version
+tools/

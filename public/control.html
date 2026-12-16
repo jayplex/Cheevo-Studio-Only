@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheevo Studio — Tracker edition</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/css/control.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">★</span> Cheevo Studio <span class="edition">Tracker edition</span></div>
+  <nav id="tabs">
+    <button data-tab="setup" class="active">Setup</button>
+    <button data-tab="themes">Themes</button>
+    <button data-tab="alerts">Alerts</button>
+    <button data-tab="overlays">Overlays</button>
+    <button data-tab="focus">Focus</button>
+    <button data-tab="library">Media</button>
+  </nav>
+  <div class="status"><span id="status-dot" class="dot"></span><span id="status-text">…</span>
+    <button id="btn-start" class="primary sm">Start</button><button id="btn-stop" class="sm">Stop</button></div>
+</header>
+
+<div id="upd-banner" class="upd-banner" hidden></div>
+<main>
+  <!-- SETUP -->
+  <section id="tab-setup" class="tab active">
+    <div class="cols">
+      <div class="card">
+        <h2>RetroAchievements account</h2>
+        <label>Username <input id="cfg-username" autocomplete="off"></label>
+        <label>Web API key <input id="cfg-apikey" type="password" autocomplete="off" placeholder="from retroachievements.org → Settings"></label>
+        <p class="hint">Find the key under <a href="https://retroachievements.org/settings" target="_blank" rel="noopener">Settings → Keys</a>. It stays on this computer, in config.json.</p>
+        <div class="row">
+          <label><span id="cfg-poll-l">Poll every (s)</span> <input id="cfg-poll" type="number" min="30" max="300"></label>
+          <label class="check"><input id="cfg-hardcore" type="checkbox"> Hardcore only</label>
+          <label class="check"><input id="cfg-autostart" type="checkbox"> Auto-start</label>
+          <label class="check" title="Bonus, specialty and exclusive sets (RetroAchievements API v2)"><input id="cfg-subsets" type="checkbox"> Track bonus sets</label>
+        </div>
+        <div class="row"><button id="btn-save-account" class="primary">Save &amp; start</button></div>
+        <p id="status-error" class="error"></p>
+      </div>
+      <div class="card">
+        <h2>Now tracking</h2>
+        <div id="now"></div>
+        <div class="row">
+          <button id="btn-replay">Replay last alert</button>
+          <button id="btn-clear">Clear alerts on screen</button>
+          <span class="grow"></span>
+          <button id="btn-quit" class="danger">Stop Cheevo Studio</button>
+        </div>
+        <p class="hint">Cheevo Studio runs in the background. Stopping it removes the overlays from OBS until you run <b>start.bat</b> again.</p>
+      </div>
+    </div>
+    <div class="card" id="lb-card">
+      <h2>Game images</h2>
+      <p class="hint" style="margin-top:0">By default, box art, title screens and icons come from the RetroAchievements website. If you use LaunchBox, Cheevo Studio can use the artwork already on your computer instead: box fronts, 3D boxes, clear logos, carts, fanart and screenshots. It only reads your LaunchBox folder and never changes anything in it.</p>
+      <div class="row wrap">
+        <label class="check"><input id="lb-enabled" type="checkbox"> Use LaunchBox images instead of the RetroAchievements website</label>
+      </div>
+      <div id="lb-body" hidden>
+        <div class="row wrap" style="align-items:end">
+          <label class="grow">LaunchBox folder <input id="lb-dir" placeholder="Leave empty to find it automatically, or paste e.g. C:\Users\you\LaunchBox"></label>
+          <button id="lb-scan" class="sm">Scan library</button>
+        </div>
+        <div id="lb-status" class="hint"></div>
+        <div id="lb-current"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Updates</h2>
+      <div id="upd-status" class="upd"></div>
+      <div class="row wrap">
+        <button id="btn-upd-check" class="sm">Check for updates</button>
+        <button id="btn-upd-apply" class="sm primary" hidden>Update now</button>
+        <label class="check"><input id="upd-auto" type="checkbox"> Install updates automatically</label>
+      </div>
+      <p class="hint">Updates come from the project's GitHub page. Your settings, uploaded media and stream labels are never touched, files that change are backed up in <code>.update-backup</code>, and automatic updates wait until no alert has played for a minute. Start the app with <b>start.bat</b> so it can restart itself after updating.</p>
+    </div>
+    <div class="card">
+      <h2>Stream labels</h2>
+      <p class="hint">Text files are updated in the <code>stream-labels</code> folder next to the app — add them in OBS as <b>Text (GDI+/FreeType) → Read from file</b>:
+        <code>user/rank.txt</code>, <code>user/points.txt</code>, <code>game/title.txt</code>, <code>progress/achievements.txt</code>, <code>progress/percent.txt</code>, <code>progress/sets.txt</code>,
+        <code>focus/title.txt</code>, <code>recent/last-five.txt</code>, <code>last-alert/title.txt</code>, <code>rich-presence.txt</code>, plus a <code>data.json</code> in each folder.</p>
+    </div>
+  </section>
+
+  <!-- THEMES -->
+  <section id="tab-themes" class="tab">
+    <div class="card">
+      <h2>Retro themes</h2>
+      <p class="hint">Each theme restyles every alert (unlock, big unlock, bonus set, beaten, mastery, set mastery, streak) with its own colours, fonts, pattern, particles and chiptune sound, and can restyle your overlays to match. Everything stays editable afterwards in the Alerts and Overlays tabs.</p>
+      <div class="row wrap">
+        <label>Alert styles <select id="theme-alert-mode">
+          <option value="replace">Replace my alert styles</option>
+          <option value="top">Add the theme's styles above mine</option>
+          <option value="keep">Keep my alert styles</option>
+        </select></label>
+        <label class="check"><input id="theme-overlays" type="checkbox" checked> Restyle overlays to match</label>
+        <label class="check"><input id="theme-sound" type="checkbox" checked> Play sound on ▶</label>
+      </div>
+    </div>
+    <div id="theme-eras" class="theme-eras"></div>
+    <div id="theme-grid" class="theme-grid"></div>
+  </section>
+
+  <!-- ALERTS -->
+  <section id="tab-alerts" class="tab">
+    <div class="alerts-layout">
+      <aside class="card side">
+        <h2>Alert styles</h2>
+        <p class="hint">Styles are grouped by what they're for. In each group the <b>first</b> enabled style whose rule matches plays — change the order with ▲▼. Click a group's name to fold it.</p>
+        <div id="style-list"></div>
+        <div class="row wrap">
+          <button id="btn-new-style" class="primary sm">+ New</button>
+          <button id="btn-dup-style" class="sm">Duplicate</button>
+          <button id="btn-del-style" class="sm danger">Delete</button>
+        </div>
+        <div class="row wrap">
+          <button id="btn-export" class="sm">Export</button>
+          <button id="btn-import" class="sm">Import</button>
+          <button id="btn-reset-styles" class="sm">Restore presets</button>
+          <input id="import-file" type="file" accept=".json" hidden>
+        </div>
+        <h3>Overlay canvas</h3>
+        <label>Alerts overlay size <select id="cv-preset">
+          <option value="1280x720">1280 × 720 — default</option>
+          <option value="1920x1080">1920 × 1080 — full scene</option>
+          <option value="1200x400">1200 × 400 — wide banner</option>
+          <option value="800x300">800 × 300 — compact banner</option>
+          <option value="600x600">600 × 600 — square</option>
+          <option value="custom">Custom…</option>
+        </select></label>
+        <div class="row" id="cv-custom" hidden><label>Width <input id="cv-w" type="number" min="200" max="3840"></label><label>Height <input id="cv-h" type="number" min="100" max="2160"></label></div>
+        <label class="check"><input id="cv-fit" type="checkbox"> Fit alert to canvas</label>
+        <p class="hint">Fit centres every alert (and its animation) and scales it to fill the canvas. Use the same size for the OBS Browser Source.</p>
+        <label id="cv-pad-l">Edge padding (px) <input id="cv-pad" type="number" min="0" max="200"></label>
+        <h3>Queue</h3>
+        <label>Gap between alerts (ms) <input id="al-gap" type="number" min="0" step="100"></label>
+        <label>Batch when this many unlock at once <input id="al-batch" type="number" min="0" max="50"></label>
+        <p class="hint">0 = never batch. Batches use the first enabled “batch” style.</p>
+        <label class="check"><input id="al-muted" type="checkbox"> Mute alert sounds</label>
+      </aside>
+
+      <div class="editor">
+        <div class="card preview-card">
+          <div class="preview-box checker" id="preview-box"><div class="ce-stage" id="preview-stage"></div></div>
+          <div class="row wrap">
+            <button id="btn-preview" class="primary sm">▶ Preview</button>
+            <label class="check sm"><input id="pin-preview" type="checkbox"> Pin on screen while editing</label>
+            <button id="lock-card" class="sm lockbtn" title="Lock the card so it can't be dragged or resized">🔓 Card</button>
+            <button id="lock-media" class="sm lockbtn" title="Lock the animation so it stays put — even when you move the card">🔓 Animation</button>
+            <select id="preview-sample" class="sm">
+              <option value="">Sample: auto</option>
+              <option value="5">5 points</option><option value="25">25 points</option><option value="50">50 points</option>
+              <option value="rare">Rare (1.2%)</option>
+            </select>
+            <span class="grow"></span>
+            <select id="preview-size" class="sm" title="How big the preview is"><option value="s">Preview: small</option><option value="m">Preview: medium</option><option value="l">Preview: large</option></select>
+            <label class="check sm" title="Keep the preview in view while you scroll through the settings"><input id="preview-sticky" type="checkbox"> Keep in view</label>
+            <button id="btn-test-obs" class="sm">Send test to OBS</button>
+          </div>
+          <p class="hint" style="margin:8px 0 0">Tip: with <b>Pin on screen</b> ticked you can drag the card and any custom animation around the preview, and scroll over either one to resize it — or drag the <b>corner handles</b> to resize them (square = card, round = animation). <b>Lock</b> a layer to keep it exactly where it is: a locked layer can't be grabbed (you can drag what's underneath it), and a locked animation stays put when you move the card.</p>
+        </div>
+        <div id="style-editor"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OVERLAYS -->
+  <section id="tab-overlays" class="tab">
+    <div class="overlay-picker" id="overlay-picker"></div>
+    <div class="overlay-layout">
+      <div class="card" id="overlay-form"></div>
+      <div class="card">
+        <h2 id="ov-title">Preview</h2>
+        <div class="obs-url"><code id="ov-url"></code><button id="btn-copy-url" class="sm">Copy</button></div>
+        <p class="hint" id="ov-size"></p>
+        <div class="iframe-box checker" id="ov-iframe-box"><iframe id="ov-iframe"></iframe></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOCUS -->
+  <section id="tab-focus" class="tab">
+    <div class="card">
+      <h2>Focus achievement</h2>
+      <div class="row">
+        <label>Mode <select id="focus-mode">
+          <option value="manual">Manual – click a badge below</option>
+          <option value="next">Automatic – next locked achievement</option>
+          <option value="last">Automatic – last unlocked</option>
+        </select></label>
+      </div>
+      <div id="focus-grid" class="focus-grid"></div>
+    </div>
+  </section>
+
+  <!-- MEDIA -->
+  <section id="tab-library" class="tab">
+    <div class="card">
+      <h2>Media library</h2>
+      <p class="hint">Animations, images and sounds you upload are stored in the <code>media</code> folder. Supported: webm, mp4, mov, gif, png, webp, apng, mp3, wav, ogg.</p>
+      <div class="row"><button id="btn-lib-upload" class="primary">Upload files</button><input id="lib-file" type="file" multiple hidden></div>
+      <div id="ffmpeg-box" class="ff-box"></div>
+      <div id="library" class="library"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+<script src="/js/live.js"></script>
+<script src="/js/defaults.js"></script>
+<script src="/js/retro-fx.js"></script>
+<script src="/js/alert-engine.js"></script>
+<script src="/js/themes.js"></script>
+<script src="/js/control.js"></script>
+<script src="/js/list-fx.js"></script>
+<script src="/js/switch-fx.js"></script>
+</body>
+</html>
