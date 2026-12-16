@@ -98,7 +98,7 @@ Styles are grouped by what they're for (unlock, beaten, mastery, batch); within 
 - **Animations** — 14 entrances and 11 exits, including **Glitch**.
 - **Effects** — particle bursts (confetti, stars, pixels…), flash, shine, shake. Particles fall **in front of** the card; tick *Particles fall behind the card* to put them behind.
 - **Sound** — 88 built-in sounds (press any to hear it), *Random every alert*, or your own sound file with volume, delay and trim.
-- **Animation file** — add your own video, GIF or image behind or in front of the card. A built-in **background remover** cuts out green/blue screen, any colour, black or white. Tick **🔇 Mute the animation's own sound** to keep only the alert's sound.
+- **Animation file** — add your own video, GIF or image behind or in front of the card. A built-in **background remover** cuts out green/blue screen, any colour, black or white. Tick **🔇 Mute the animation's own sound** to keep only the alert's sound. Tick **🖼 Keep the background** to play a file exactly as it is (no removal); untick **When I pick a new file, remove a solid background automatically** to stop the automatic removal for new files.
 - **Custom CSS** for anything else.
 
 ### The pinned preview
