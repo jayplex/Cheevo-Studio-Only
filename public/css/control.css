@@ -194,3 +194,10 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
 .rs-handle { position: absolute; width: 16px; height: 16px; border-radius: 4px; background: var(--accent); border: 2px solid #111; box-shadow: 0 0 0 2px #fff8, 0 2px 6px #0008; cursor: nwse-resize; z-index: 5; display: none; touch-action: none; }
 .rs-handle:hover { transform: scale(1.2); }
 .rs-handle.rs-media { background: #4fd1ff; border-radius: 50%; cursor: nwse-resize; }
+
+/* in-page yes/no question (replaces browser confirm pop-ups) */
+.ask-wrap { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgba(0,0,0,.55); animation: askIn .12s ease-out; }
+.ask { max-width: min(480px, 92vw); background: var(--card, #1b1e2b); border: 1px solid var(--line, #333); border-radius: 14px; padding: 18px 20px 14px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.ask p { margin: 0 0 14px; line-height: 1.45; white-space: pre-line; }
+.ask .row { gap: 8px; }
+@keyframes askIn { from { opacity: 0; } to { opacity: 1; } }

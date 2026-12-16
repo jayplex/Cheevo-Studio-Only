@@ -19,6 +19,21 @@
     if (!r.ok) throw new Error(j.error || r.statusText);
     return j;
   }
+  // Yes/no question in the page itself. (Browser pop-ups don't work everywhere: OBS docks and some app
+  // browsers block them silently, which made buttons like "Stop Cheevo Studio" do nothing.)
+  function ask(msg, yes, no) {
+    return new Promise(res => {
+      const w = document.createElement('div'); w.className = 'ask-wrap';
+      w.innerHTML = `<div class="ask" role="dialog" aria-modal="true"><p></p><div class="row"><span class="grow"></span><button class="sm" data-n>${no || 'Cancel'}</button><button class="sm primary" data-y>${yes || 'OK'}</button></div></div>`;
+      w.querySelector('p').textContent = msg;
+      const done = v => { document.removeEventListener('keydown', key, true); w.remove(); res(v); };
+      const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(false); } else if (e.key === 'Enter') { e.preventDefault(); done(true); } };
+      w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-n]')) done(false); else if (e.target.closest('[data-y]')) done(true); });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(w); w.querySelector('[data-y]').focus();
+    });
+  }
+  const UI = { ask };
   function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms || 2600); }
   async function upload(file) {
     const r = await fetch('/api/upload?name=' + encodeURIComponent(file.name), { method: 'POST', body: file });
@@ -182,11 +197,16 @@
   $('#btn-replay').onclick = async () => { const r = await api('/api/replay', {}); toast(r.ok ? 'Replaying on the alerts overlay' : 'No alert yet this session'); };
   $('#btn-clear').onclick = () => api('/api/clear-alerts', {});
   $('#btn-quit').onclick = async () => {
-    if (!confirm('Stop Cheevo Studio? Alerts and overlays stop until you run start.bat again.')) return;
+    if (!await UI.ask('Stop Cheevo Studio? Alerts and overlays stop until you run start.bat again.')) return;
     try { await api('/api/quit', {}); } catch (e) { /* it is already going */ }
+    showStopped();
   };
   function showStopped() {
-    document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;text-align:center;padding:20px"><div><h2>Cheevo Studio is stopped</h2><p class="hint">Run <b>start.bat</b> to start it again — this page will come back by itself.</p></div></div>';
+    if (document.getElementById('stopped')) return;
+    const st = document.createElement('div'); st.id = 'stopped'; // covers the page (the page itself stays, so nothing running in it breaks)
+    st.style.cssText = 'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;text-align:center;padding:20px;background:var(--bg,#0f1118)';
+    st.innerHTML = '<div><h2>Cheevo Studio is stopped</h2><p class="hint">Run <b>start.bat</b> to start it again — this page will come back by itself.</p></div>';
+    document.body.appendChild(st);
     const again = setInterval(() => fetch('/api/state').then(r => { if (r.ok) { clearInterval(again); location.reload(); } }).catch(() => {}), 2000);
   }
 
@@ -307,8 +327,8 @@
   const uid = base => { let id = (base || 'style').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'style', n = id, i = 2; while (config.alerts.styles.some(s => s.id === n)) n = id + '-' + i++; return n; };
   $('#btn-new-style').onclick = () => { const s = D.makeStyle({ name: 'My alert' }); s.id = uid('my-alert'); config.alerts.styles.unshift(s); selStyleId = s.id; edited('alerts'); renderStyleList(); renderEditor(); refreshPreview(true); };
   $('#btn-dup-style').onclick = () => { const c = currentStyle(); if (!c) return; const s = clone(c); s.id = uid(c.id + '-copy'); s.name = c.name + ' (copy)'; const i = config.alerts.styles.indexOf(c); config.alerts.styles.splice(i, 0, s); selStyleId = s.id; edited('alerts'); renderStyleList(); renderEditor(); };
-  $('#btn-del-style').onclick = () => { const c = currentStyle(); if (!c || !confirm(`Delete “${c.name}”?`)) return; const i = config.alerts.styles.indexOf(c); config.alerts.styles.splice(i, 1); selStyleId = (config.alerts.styles[Math.max(0, i - 1)] || {}).id; edited('alerts'); renderStyleList(); renderEditor(); };
-  $('#btn-reset-styles').onclick = async () => { if (!confirm('Replace all styles with the built-in presets?')) return; config = Object.assign(config, await api('/api/reset-styles', {})); selStyleId = config.alerts.styles[0].id; renderAlertsTab(); };
+  $('#btn-del-style').onclick = async () => { const c = currentStyle(); if (!c || !await UI.ask(`Delete “${c.name}”?`)) return; const i = config.alerts.styles.indexOf(c); config.alerts.styles.splice(i, 1); selStyleId = (config.alerts.styles[Math.max(0, i - 1)] || {}).id; edited('alerts'); renderStyleList(); renderEditor(); };
+  $('#btn-reset-styles').onclick = async () => { if (!await UI.ask('Replace all styles with the built-in presets?')) return; config = Object.assign(config, await api('/api/reset-styles', {})); selStyleId = config.alerts.styles[0].id; renderAlertsTab(); };
   $('#btn-export').onclick = () => {
     const blob = new Blob([JSON.stringify({ cheevoStudio: 1, alerts: { gapMs: config.alerts.gapMs, batchThreshold: config.alerts.batchThreshold }, styles: config.alerts.styles }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cheevo-alert-styles.json'; a.click();
@@ -901,7 +921,7 @@
   }
   async function applyTheme(id) {
     const t = Themes.get(id), mode = $('#theme-alert-mode').value, ov = $('#theme-overlays').checked;
-    if (mode === 'replace' && !confirm(`Use “${t.name}”? This replaces your current alert styles (Export them first in the Alerts tab if you want to keep them).`)) return;
+    if (mode === 'replace' && !await UI.ask(`Use “${t.name}”? This replaces your current alert styles (Export them first in the Alerts tab if you want to keep them).`)) return;
     const body = { theme: id };
     if (mode !== 'keep') {
       const fresh = Themes.stylesFor(id);
@@ -1205,7 +1225,7 @@
     const url = '/media/' + encodeURIComponent(name);
     const users = config.alerts.styles.filter(s => s.media.url === url || s.sound.url === url).map(s => s.name);
     const msg = users.length ? `Delete “${name}”?\n\nIt's used by: ${users.join(', ')}. Those alerts will play without it.` : `Delete “${name}”? This can't be undone.`;
-    if (!confirm(msg)) return;
+    if (!await UI.ask(msg)) return;
     try {
       const r = await api('/api/media/delete', { name });
       config = Object.assign(config, r.config || {});
@@ -1271,7 +1291,7 @@
     try { const r = await api('/api/media/convert', { url }); await loadMedia(); toast('Done — pick ' + decodeURIComponent(r.url.split('/').pop()) + ' instead of the MP4'); return r.url; }
     catch (e) {
       if (btn) { btn.disabled = false; btn.textContent = btn.closest('.lib-item') ? '→ WebM' : 'Convert to WebM'; }
-      if (/ffmpeg isn’t installed/.test(e.message) && ffst && ffst.canInstall && confirm('Converting needs ffmpeg (a free video tool, about 180 MB). Install it now? It only takes a minute — then press Convert again.')) { installFfmpeg(); $('#tabs [data-tab=library]').click(); }
+      if (/ffmpeg isn’t installed/.test(e.message) && ffst && ffst.canInstall && await UI.ask('Converting needs ffmpeg (a free video tool, about 180 MB). Install it now? It only takes a minute — then press Convert again.')) { installFfmpeg(); $('#tabs [data-tab=library]').click(); }
       else toast(e.message, 9000);
       return null;
     }

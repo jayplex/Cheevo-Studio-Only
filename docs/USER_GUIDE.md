@@ -214,7 +214,7 @@ All URLs start with `http://localhost:4747`. In OBS: **Sources → + → Browser
 
 The change list is shown on the Setup tab after each update.
 
-- **1.25.2** — Cleanup: removed leftover options and text from features this edition doesn't have.
+- **1.25.2** — Stop Cheevo Studio and other yes/no questions now ask inside the page (works in OBS docks and app browsers). Cleanup of leftover options from features this edition doesn't have.
 - **1.25.1** — The tracker-only edition: Setup, Themes, Alerts, Overlays, Focus and Media, with its own updates from https://github.com/jayplex/cheevo-studio-only. No Twitch, chat or chatbot.
 - **1.20.5** — Game switch animations animate every badge in big sets.
 - **1.20.2** — Per-style 🔇 *Mute the animation's own sound* for achievement alerts.
