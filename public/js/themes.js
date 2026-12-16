@@ -729,7 +729,7 @@
     overlay: { font: 'Black Ops One', fontSize: 18, color: '#ffffff', accent: '#ff2a2a', panelColor: 'rgba(14,14,14,0.92)', radius: 0, decor: 'crosshair', decorColor: '#ff2a2a', decorOpacity: 0.1, frame: 'none', barColor: '#ffe14a' }
   });
 
-  const STUDIO = { id: 'studio', era: 'Moods', name: 'Studio (default)', tagline: 'The original clean look: gold cards, rarity and big-point styles.', swatch: ['#1b1d2a', '#2b2f4a', '#f5c542', '#4dd4ff', '#ff7ad9'], overlay: {} };
+  const STUDIO = { id: 'studio', era: 'Moods', name: 'Studio (default)', tagline: 'The original clean look: gold cards, rare-unlock and big-point styles.', swatch: ['#1b1d2a', '#2b2f4a', '#f5c542', '#4dd4ff', '#ff7ad9'], overlay: {} };
 
   const ERAS = ['8-bit', '16-bit', '3D & Y2K', 'Arcade', 'Computers', 'Handheld', 'Moods'];
   function list() { return [STUDIO].concat(T); }

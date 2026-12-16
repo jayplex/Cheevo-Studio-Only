@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.25.1",
+  "version": "1.25.2",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -16,6 +16,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.25.2": "Cleanup: removed leftover options and text from features this edition doesn't have.",
     "1.25.1": "Tracker-only edition: Setup, Themes, Alerts, Overlays, Focus and Media — no Twitch, chat or chatbot."
   }
 }

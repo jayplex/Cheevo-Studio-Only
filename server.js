@@ -592,7 +592,7 @@ function writeLastAlertLabels(items) {
 }
 
 // ---------------------------------------------------------------- SSE
-// Each client is { send(event, json), page, ua }: an SSE response or a WebSocket (see wsAccept below).
+// Each client is { send(event, json), ping() }: an SSE response or a WebSocket (see wsAccept below).
 const clients = new Set();
 function broadcast(event, data) {
   const json = JSON.stringify(data);
@@ -703,9 +703,7 @@ function safeJoin(base, rel) {
 }
 
 // A page connected for live updates (SSE or WebSocket): send it everything it needs, then keep it posted.
-function addClient(c, url, req) {
-  c.page = url.searchParams.get('page') || '';
-  c.ua = String(req.headers['user-agent'] || '');
+function addClient(c, req) {
   c.send('version', JSON.stringify({ v: currentVersion }));
   c.send('update', JSON.stringify(updater.status));
   c.send('config', JSON.stringify(publicConfig()));
@@ -753,7 +751,7 @@ function wsAccept(req, socket) {
   });
   socket.on('error', close);
   socket.on('close', () => { open = false; });
-  addClient(c, url, { headers: req.headers, on: (ev, fn) => socket.on(ev, fn) });
+  addClient(c, { on: (ev, fn) => socket.on(ev, fn) });
 }
 
 const server = http.createServer(async (req, res) => {
@@ -762,7 +760,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      addClient({ send: (e, json) => res.write(`event: ${e}\ndata: ${json}\n\n`), ping: () => res.write(': ping\n\n') }, url, req);
+      addClient({ send: (e, json) => res.write(`event: ${e}\ndata: ${json}\n\n`), ping: () => res.write(': ping\n\n') }, req);
       return;
     }
     if (p.startsWith('/api/')) {

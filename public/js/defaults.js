@@ -114,7 +114,12 @@
     }
     return target;
   }
-  function makeStyle(over) { return merge(baseStyle(), JSON.parse(JSON.stringify(over || {}))); }
+  function makeStyle(over) {
+    const s = merge(baseStyle(), JSON.parse(JSON.stringify(over || {})));
+    // Animator compositions (.anim.json) only play in the full Cheevo Studio: a style imported from it drops the link.
+    if (s.media && /\.anim\.json(\?|$)/i.test(String(s.media.url || ''))) s.media.url = '';
+    return s;
+  }
 
   function presetStyles() {
     return [
