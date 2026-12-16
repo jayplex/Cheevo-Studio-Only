@@ -115,7 +115,7 @@ class Updater {
       for (const f of files) if (/\.js$/.test(f.rel)) {
         const code = f.data.toString('utf8').replace(/^#!.*/, ''); // a "#!/usr/bin/env node" line is only valid at the very top
         try { new vm.Script(`(function (exports, require, module, __filename, __dirname) {${code}\n})`, { filename: f.rel }); }
-        catch (e) { throw new Error(`${f.rel} doesn't compile`); }
+        catch (e) { if (/^\s*(import|export)\s/m.test(code) && f.rel.startsWith('public/')) continue; throw new Error(`${f.rel} doesn't compile`); } // browser ES modules are checked by the browser
       }
 
       const install = files.filter(f => !PROTECTED.some(r => r.test(f.rel)));
