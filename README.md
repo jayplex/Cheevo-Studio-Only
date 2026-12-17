@@ -48,7 +48,7 @@ Optional: install **ffmpeg** (one click on the Media tab on Windows) to convert 
 
 This edition updates itself from **this** repository (https://github.com/jayplex/cheevo-studio-only), not from the full Cheevo Studio:
 
-- It checks shortly after starting and then every 30 minutes. When a newer version is published, it downloads it, checks that every script compiles, installs it and restarts. You can see the installed version, check manually, update manually and turn automatic updates off on the **Setup** tab.
+- It checks once, shortly after the app starts — never in the middle of a stream. (Check for updates on the Setup tab works any time.) When a newer version is published, it downloads it, checks that every script compiles, installs it and restarts. You can see the installed version, check manually, update manually and turn automatic updates off on the **Setup** tab.
 - It never touches your `config.json` (settings and API key), `media/`, `stream-labels/` or the start scripts. Every file it replaces is backed up in `.update-backup/<old version>/`.
 - An automatic update waits until no alert has played for a minute. Overlays and the Cheevo Studio page reload by themselves, and unlocks earned during the restart still alert.
 - Start the app with **start.bat** (Windows) or **start.sh** so it can restart itself after an update. If you run `node server.js` directly, the update still installs, but you restart it yourself.

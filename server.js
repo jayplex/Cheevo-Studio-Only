@@ -931,8 +931,8 @@ let updateNotice = null;
   try { fs.writeFileSync(f, cur.version); } catch (e) { /* read-only folder */ }
   function newerThan(a, b) { const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); } return false; }
 })();
-// Automatic updates: check shortly after start and every 30 minutes; install only when no alert has played
-// for a minute, so an update never interrupts an alert on stream.
+// Automatic updates: checked once, shortly after the app starts — never in the middle of a stream. An update found
+// then is installed as soon as no alert has played for a minute. (“Check for updates” on the Setup tab works any time.)
 async function autoUpdate() {
   if (config.updates && config.updates.auto === false) return;
   await updater.check();
@@ -945,7 +945,6 @@ async function autoUpdate() {
   tryInstall();
 }
 setTimeout(autoUpdate, Number(process.env.CHEEVO_UPDATE_DELAY_MS) || 20000);
-setInterval(autoUpdate, Number(process.env.CHEEVO_UPDATE_EVERY_MS) || 30 * 60000);
 
 // Already running (start.bat double-clicked twice, or an old window left open): say so instead of crashing.
 let listenTries = 0;
