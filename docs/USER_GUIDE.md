@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.25.9. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.26.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus and Media tabs, with no Twitch, chat or chatbot features. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -193,6 +193,68 @@ All URLs start with `http://localhost:4747`. In OBS: **Sources → + → Browser
 
 ---
 
+## Stream tools: hunts, goals, OBS & more
+
+### 🧪 Pre-stream check
+
+Press **▶ Run the check** before going live: Cheevo Studio plays an achievement unlock, a rare achievement, a mastery,
+a game beaten, the game-switch animation on your data overlays and an achievement-list unlock, one after another.
+- Watch OBS and press **✓** for each one you saw, **✗** for any that didn't show. **▶** on a row plays just that one.
+- Untick what you don't use (remembered). **Wait between samples**: type 8000 or 8s. **■ Stop** clears the screen.
+- **📡 Overlays connected right now**: 🟢 open in OBS, 🟡 open in a browser but not OBS, 🔴 not open (with the URL to add).
+  The preview in the app's Overlays tab doesn't count.
+
+### 💾 Export settings / 📂 Import settings (Setup tab) — new in this edition
+
+**💾 Export settings** saves alert styles, overlays, theme, tracking options and LaunchBox settings to one file —
+never your RetroAchievements key or GitHub token, so it's safe to share. **📂 Import settings…** shows what would change,
+part by part, lets you untick parts, asks before applying, and saves a safety copy in the `backups` folder first.
+Your key and RetroAchievements username on this PC stay as they are. Files from the full Stream Station import too
+(the Twitch / chat / chatbot parts are skipped). Copy the `media` folder separately.
+
+### 🎯 Achievement hunt
+
+Pick a few achievements to go for and show them as a live checklist.
+- **Where:** Focus tab → 🎯 Achievement hunt. Press **🎯 Pick achievements** (or set *Clicking a badge* to 🎯), then click badges. Reorder with ▲▼, remove with ✕, or **Clear the list**. Each game keeps its own list; lists are saved.
+- **Overlay:** `http://localhost:4747/overlay/hunt` (Overlays → Achievement hunt): badge, title, points, description, progress (3/5, %, bar), tick box style, struck-through / highlighted / faded, where unlocked ones go, tick-off animation (motion, effect, text, sound) and a “Hunt complete!” banner. **▶ Preview a tick** shows it.
+
+### 🏁 Session goal
+
+- **Where:** Focus tab → 🏁 Session goal: achievements, points, RetroPoints, completion % or master the game, with a name for the overlay. Counts from the start of the session; a new session starts after a break (4 hours by default, changeable) or with **↺ Start a new session**.
+- **Overlay:** `http://localhost:4747/overlay/goal` (Overlays → Session goal): bar styles, colours, numbers/percent placement, and a celebration (effects, sound, glow, “Goal reached!” text). **▶ Preview the celebration** plays it.
+
+### 💎 Legendary ultra-rare alert style
+
+New built-in alert style for unlocks by ≤ 1% of players (big glow, stars, shake, flash, sound), checked before “Ultra rare (≤ 3%)”. Added once to existing setups unless you already have a ≤ 1% style; if deleted, the **💎 Add ultra-rare alert style** box under the Alerts style list brings it back with the % you choose.
+
+### 🎥 OBS (bottom of the Setup tab)
+
+Cheevo Studio can talk to OBS directly and switch scenes when you unlock something. It uses the WebSocket server built into OBS 28 and newer, so there's nothing extra to install.
+
+**Switch on OBS's WebSocket server (one time):**
+1. In OBS, open **Tools → WebSocket Server Settings**.
+2. Tick **Enable WebSocket server**. Leave the port at **4455** unless you changed it.
+3. Leave **Enable Authentication** on, press **Show Connect Info** and copy the **Server Password**. (You can also switch authentication off and leave the password empty.)
+4. Press **Apply** in OBS.
+5. On Cheevo Studio's **Setup** tab, scroll to **OBS connection**, tick **Connect to OBS**, paste the password and press **Connect now**. **Test these settings** checks them without changing anything.
+
+It still works if OBS runs as administrator. If Windows Firewall asks about OBS, allow it on private networks. The password stays on this computer and is never shown in the browser. If the connection drops, for example because OBS was closed, Cheevo Studio keeps trying again in the background. With a wrong password it stops and asks you to fix it.
+
+**🤖 Scene autopilot.** Add rules like **"👑 Mastery → Celebration scene for 15 seconds"**. When it happens, OBS switches to that scene. When the timer you set runs out, OBS goes **back to the scene you were on**.
+- Events: mastery, beaten game, rare unlock (you choose the % of players) and any achievement.
+- **▶ Try** runs a rule right away. **↩ Back now** ends a switch early.
+- If an unlock also masters the game, the mastery rule wins. Other switches that come during a timer wait their turn (up to 5). At the end you always go back to the **first** scene you were on.
+- If you switch scenes yourself while a timer runs, Cheevo Studio leaves you there and doesn't switch you back.
+- **Only while OBS is streaming**: rules only fire while you're streaming.
+- Test alerts don't move your scenes. Only real unlocks do.
+- If you rename a scene in OBS, your rules, BRB scene and volumes are updated to the new name.
+
+**💤 BRB when idle.** If you unlock nothing for a set number of minutes, OBS switches to your BRB scene. When you unlock something again, it goes back to the scene you were on. Switching scenes yourself ends BRB. By default this only runs while OBS is streaming, and the clock starts when you go live.
+
+**🔊 Alert volume per scene.** Set how loud alerts are on each OBS scene, for example 40% on "Just Chatting" and 100% on your game scene. "Every other scene" covers the rest. Double-click a scene to reset it to that value. The volume changes the moment you switch scenes, even during an alert. Above 100%, only the built-in chiptune sounds get louder, because videos and sound files are already at full volume.
+
+**📜 Scene switches** lists what the autopilot did and why.
+
 ## Updates and your files
 
 - **Updates** install from this edition's GitHub page (https://github.com/jayplex/cheevo-studio-only) with one click (Setup tab), or automatically if you leave that on — automatic updates are only looked for when the app starts, never in the middle of a stream. Your settings, media and stream labels are never touched by an update; files it replaces are backed up in `.update-backup/`.
@@ -215,6 +277,7 @@ All URLs start with `http://localhost:4747`. In OBS: **Sources → + → Browser
 
 The change list is shown on the Setup tab after each update.
 
+- **1.26.0** — Big update: 🎯 Achievement hunt (pick achievements, live checklist overlay), 🏁 Session goal bar overlay, 💎 Legendary ultra-rare alert style, 🎥 OBS scene autopilot that returns to your scene after the time you set, BRB when idle and alert volume per scene, 🧪 Pre-stream check button and 💾 settings export / import on the Setup tab.
 - **1.25.9** — Millisecond settings (Stay on screen, enter/exit durations, delays, sound timings…) have a box next to the slider where you can type milliseconds (8000) or seconds (8s, 1.5 sec, 1m) — it's converted to ms for you.
 - **1.25.8** — Alerts tab → Animation: **Stay on screen** now goes up to 60 seconds.
 - **1.25.7** — Overlays: text alignment (centre, right, justified…), heading alignment, vertical position, picture position, line and letter spacing, letter case, heading size and text shadows.
