@@ -243,6 +243,26 @@
       }
       case 'range': {
         const rv = val == null || val === '' ? (f.def != null ? f.def : f.min) : val; // nothing saved yet: show the default
+        // Times stored in milliseconds get a box you can type into: “8000”, “8000ms”, “8s”, “1.5 sec” or “1m” — all saved as ms.
+        if (/\(ms\b/i.test(f.l) || /Ms$/.test(f.p) || f.ms) {
+          const secs = v => (Math.round(+v / 10) / 100).toLocaleString() + ' s';
+          wrap.innerHTML = `${esc(f.l)}<div class="field-range"><input type="range" min="${f.min}" max="${f.max}" step="${f.step || 1}" value="${rv}"><input type="text" class="ms-in" value="${rv}" title="Type milliseconds (8000) or seconds (8s)" spellcheck="false"></div><div class="ms-hint hint">= ${secs(rv)} · type 8000 or 8s</div>`;
+          const r = $('input[type=range]', wrap), t = $('.ms-in', wrap), h = $('.ms-hint', wrap);
+          const show = v => { h.textContent = `= ${secs(v)} · type 8000 or 8s`; };
+          const parse = str => {
+            const m = String(str).trim().toLowerCase().replace(',', '.').match(/^(\d*\.?\d+)\s*(ms|msec|millis(econds?)?|s|sec|secs|seconds?|m|min|mins|minutes?)?$/);
+            if (!m) return null; const n = parseFloat(m[1]), u = m[2] || 'ms';
+            return Math.round(/^m(in|ins|inutes?)?$/.test(u) ? n * 60000 : /^s/.test(u) ? n * 1000 : n);
+          };
+          r.oninput = () => { t.value = r.value; t.classList.remove('bad'); show(r.value); set(+r.value); };
+          const commit = () => {
+            const v = parse(t.value); if (v == null) { t.classList.add('bad'); h.textContent = 'Couldn’t read that — try 8000 or 8s'; return; }
+            const c = Math.max(+f.min, Math.min(+f.max, v)); t.classList.remove('bad'); t.value = c; r.value = c; show(c); set(c);
+            if (c !== v) toast(`Kept between ${secs(f.min)} and ${secs(f.max)}`);
+          };
+          t.onchange = commit; t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commit(); t.blur(); } };
+          return wrap;
+        }
         wrap.innerHTML = `${esc(f.l)}<div class="field-range"><input type="range" min="${f.min}" max="${f.max}" step="${f.step || 1}" value="${rv}"><output>${rv}</output></div>`;
         const r = $('input', wrap), o = $('output', wrap);
         r.oninput = () => { o.textContent = r.value; set(+r.value); };
