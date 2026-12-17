@@ -11,7 +11,7 @@ const names = ['Landing Site', 'Morph Ball', 'Bombs Away', 'Speed Demon', 'No Hi
 const pts = [5, 5, 10, 10, 25, 5, 25, 50, 10, 50, 10, 25];
 const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 const game = {
-  ID: 236, Title: 'Super Metroid', ConsoleID: 3, ConsoleName: 'SNES', ImageIcon: '/Images/icon.png', ImageTitle: '/Images/title.png', ImageIngame: '/Images/ingame.png', ImageBoxArt: '/Images/box.png',
+  ID: 236, Title: 'Super Metroid', ConsoleID: 3, ConsoleName: 'SNES', GuideURL: process.env.MOCK_GUIDE_URL || 'https://github.com/RetroAchievements/guides/wiki/Super-Metroid-(SNES)', ImageIcon: '/Images/icon.png', ImageTitle: '/Images/title.png', ImageIngame: '/Images/ingame.png', ImageBoxArt: '/Images/box.png',
   Publisher: 'Nintendo', Developer: 'Nintendo R&D1, Intelligent Systems', Genre: 'Action-adventure', Released: 'March 19, 1994', NumDistinctPlayers: 10000,
   Achievements: {}
 };

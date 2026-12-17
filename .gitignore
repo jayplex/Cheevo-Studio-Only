@@ -13,3 +13,4 @@ cheevo-studio.log
 tools/
 .session.json
 .session.json.tmp
+map-cache/

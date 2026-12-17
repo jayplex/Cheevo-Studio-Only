@@ -1005,6 +1005,7 @@
     ['recent', 'Recent unlocks', 'Your latest unlocks in this game.'],
     ['list', 'Achievement list', 'Every badge in the game, locked ones greyed out.'], ['user', 'User info', 'Rank, points, RetroPoints, ratio.'],
     ['game', 'Game info', 'Title, console, developer, publisher, genre, release.'], ['progress', 'Game progress', 'Achievements and points earned, with a bar.'],
+    ['map', '🗺️ Map & guide', 'Maps of the game you’re playing (it follows where you are), pins, the achievement guide and step-by-step checklists.'],
     ['presence', 'Rich presence', 'What the emulator says you are doing.'], ['media', 'Game art', 'Box art, title screen, in-game shot or icon — or your LaunchBox artwork (box, 3D box, clear logo, cart, fanart...).']
   ];
   const COMMON = [
@@ -1166,6 +1167,8 @@
       const cv = config.alerts.canvas; [w, h] = [cv.width, cv.height];
       form.innerHTML += `<p class="hint">Add as a Browser Source at <b>${cv.width}×${cv.height}</b>${cv.width >= 1920 ? ' covering your whole scene' : ' and place it wherever you want alerts to appear (OBS: right-click → Transform to resize it)'}. Change the size under <b>Overlay canvas</b> in the Alerts tab. Design alerts in the <a href="#alerts" id="go-alerts">Alerts tab</a>. Tick <b>Control audio via OBS</b> if you want alert sounds on their own mixer channel.</p>`;
       $('#go-alerts').onclick = e => { e.preventDefault(); $('#tabs [data-tab=alerts]').click(); };
+    } else if (id === 'map') {
+      if (window.MapUI) MapUI.form(form, window.CheevoUI, () => { lastEdit = Date.now(); }); // its own settings (config.mapGuide), not an overlays.* entry
     } else {
       const o = config.overlays[id];
       [w, h] = String(o.size || '600x300').split('x').map(Number);
@@ -1248,7 +1251,7 @@
       }
     }
     function sizeFrame() {
-      if (id !== 'alerts') [w, h] = String(config.overlays[id].size || '600x300').split('x').map(Number);
+      if (id !== 'alerts' && id !== 'map') [w, h] = String(config.overlays[id].size || '600x300').split('x').map(Number);
       w = w || 600; h = h || 300;
       $('#ov-size').textContent = `OBS: Sources → + → Browser → URL above, width ${w}, height ${h}. Leave “Custom CSS” empty.`;
       const avail = box.parentElement.clientWidth - 36, sc = Math.min(1, avail / w);
@@ -1501,5 +1504,5 @@
     }
   }
   // For the Setup tab's OBS, Pre-stream check and Export / Import cards (obs-ui.js, prestream-ui.js, backup-ui.js).
-  window.CheevoUI = { field, api, toast, ask, esc, clone, get config() { return config; }, get state() { return state; } };
+  window.CheevoUI = { field, api, toast, ask, esc, clone, upload, D, get config() { return config; }, get state() { return state; } };
 })();

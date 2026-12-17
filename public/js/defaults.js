@@ -302,6 +302,8 @@
       // 📢 Read alerts out loud (alert-voice.js).
       alertVoice: {enabled: false,source: "browser",engine: "openai",url: "",apiKey: "",model: "kokoro",voice: "af_heart",speed: 1,volume: 0.9,browserVoice: "",delayMs: 1200,readMessages: true,minBits: 100,minTip: 1,maxChars: 200,skipLinks: true,blocked: [],kinds: {achievement: {on: false,text: "Achievement unlocked: {title}!"},rare: {on: true,text: "Rare achievement! {title}. Only {unlockRate} percent of players have it."},mastery: {on: true,text: "{game}, mastered! Every achievement unlocked."},beaten: {on: true,text: "{game} beaten!"}}},
       huntLists: {},
+      // 🗺️ Map & guide (/overlay/map, guide.js keeps the same defaults). maps: { gameId: [{ label, url }] } — your own maps.
+      mapGuide: {follow: true,followHold: true,sources: {own: true,vgmaps: true},showSec: 0,autoPan: true,panSec: 30,position: "right",width: 42,height: 70,theme: "dark",anim: "slide",radius: 16,border: "#8a6bff",showCredit: true,showLabel: true,guideCard: true,guideChars: 600,stepsCard: true,pinStyle: "pulse",maps: {}},
       // Session goal: counted from the start of the session (achievements, points, RetroPoints) or the game's completion.
       goal: { enabled: false, type: 'achievements', target: 10, label: 'Tonight’s goal', gapHours: 4 },
       overlays: overlayDefaults(), theme: 'studio',

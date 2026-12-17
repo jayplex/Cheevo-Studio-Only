@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.26.4. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.27.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -138,6 +138,7 @@ Data overlays show live information from your tracking. Each one is its own Brow
 | Game progress | `/overlay/progress` | Progress bars for the set and bonus sets |
 | Rich presence | `/overlay/presence` | Your RetroAchievements rich presence |
 | Game art | `/overlay/media` | Box art, logos, screenshots |
+| 🗺️ Map & guide | `/overlay/map` | Game maps that follow where you are, pins, the achievement guide and a step checklist |
 
 URLs start with `http://localhost:4747`. Pick an overlay at the top to edit it; its preview stays on screen while you scroll through the settings.
 
@@ -169,6 +170,20 @@ On **All overlays** choose one style, **Cycle** (a different one each switch) or
 - **Moving up** — when the list is sorted "unlocked first", a new unlock travels up to the other unlocked badges: fly, slide, hop, warp, zip, float & drop, spiral, bubble or jump. Choose whether it unlocks before or after moving.
 - **Border on unlocked badges** — RetroAchievements style: **gold for hardcore, silver for softcore** (or one colour, hardcore only, or off), with colours, thickness and glow.
 
+### 🗺️ Map & guide overlay
+
+`http://localhost:4747/overlay/map` — add it to OBS at 1920×1080 (see-through), above your game. Settings and controls: **Overlays tab → 🗺️ Map & guide**.
+
+- **Find a map** — searches your own maps for the game you're tracking and **VGMaps.com** (full maps of retro games, by console). Type an area (*maridia*, *world 2*, *dungeon 3*) or press **All maps for this game**, then click one to put it on screen. You can also paste the address of any web page with maps (a wiki, a guide) and pick from its pictures. Pictures are cached in the `map-cache` folder, so they load instantly next time. The map's source is credited on screen.
+- **Follow where I am** — when RetroAchievements Rich Presence names an area ("Samus is in Maridia"), that area's map comes up by itself (unless you've picked one yourself — untick *Not while I've picked a map myself* to always follow). Try it with a typed line.
+- **On screen now** — Show / Hide, previous / next map, zoom, and click the small map to move the view there. Switch to **📍 Click drops a pin** and click to place *You are here* (red), *Go here* (gold), notes and warnings, with labels. Big maps pan slowly by themselves.
+- **Your own maps** — add a picture (upload or address) per game; they always come first.
+- **📖 Achievement guide** — the game's RetroAchievements guide (when it has one): **Show guide card** puts the part about your target achievement (or any you pick) on screen; **Read it here** shows it in the app.
+- **🧭 Step-by-step** — type your own steps for an achievement, one per line, and press **Use these steps**: the checklist appears on screen with the current step highlighted. Move along with **Next step / Back** or a Stream Deck button.
+- **⚠️ Missable achievements** — the ones RetroAchievements marks missable, with ✅ for those you have.
+- **Stream Deck / hotkeys:** open `http://localhost:4747/api/map/next`, `/prev`, `/show`, `/hide`, `/step-next`, `/step-back`.
+- **Look:** side, middle, top, bottom or whole screen; size; dark / light / retro / see-through panels; border colour; corners; how it comes in; hide after a time; pan speed; pin style; which cards show.
+
 ---
 
 ## Focus tab
@@ -197,6 +212,7 @@ Your uploaded videos, images, GIFs and sounds, used by your alert styles. Upload
 |---|---|---|
 | Achievement alerts | `/overlay/alerts` | Your alert canvas (1280×720 default) |
 | Data overlays | see [Overlays tab](#overlays-tab) | Shown on each overlay's page |
+| 🗺️ Map & guide | `/overlay/map` | 1920×1080 |
 
 All URLs start with `http://localhost:4747`. In OBS: **Sources → + → Browser → URL**, set the width and height, and leave *Custom CSS* empty. If you run OBS as administrator, that's fine — the overlays don't need anything else.
 
@@ -286,6 +302,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.27.0** — 🗺️ Map & guide overlay: maps that follow where you are, pins, the achievement guide, step-by-step checklists and missables.
 - **1.26.4** — 📢 Read alerts out loud: a voice reads achievement alerts (Alerts tab, at the bottom).
 - **1.26.3** — Confetti no longer flashes in the top-left corner first.
 - **1.26.2** — The list overlay's "Moving up" styles now look clearly different from each other.

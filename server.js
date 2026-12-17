@@ -99,6 +99,9 @@ function saveConfig() {
 // 📢 Read alerts out loud (alert-voice.js): a voice server or the browser voice reads achievement alerts.
 const AlertVoice = require('./alert-voice.js');
 const alertVoice = new AlertVoice({ getConfig: () => config, tracker: true, log: m => console.log(m) });
+// 🗺️ Map & guide (/overlay/map): maps, pins, the RetroAchievements guide and step-by-step checklists (guide.js).
+const Guide = require('./guide.js');
+const mapGuide = new Guide({ root: ROOT, getConfig: () => config, state: () => state, broadcast: (e, d) => broadcast(e, d), focus: () => focusAchievement(), log: m => console.log(m) });
 function publicConfig() {
   const c = JSON.parse(JSON.stringify(config));
   c.hasKey = !!config.apiKey;
@@ -193,7 +196,7 @@ function mapGame(g) {
   return {
     id: Number(g.ID), title: g.Title, console: g.ConsoleName, consoleId: Number(g.ConsoleID),
     icon: imgUrl(g.ImageIcon), imageTitle: imgUrl(g.ImageTitle), imageIngame: imgUrl(g.ImageIngame), boxArt: imgUrl(g.ImageBoxArt),
-    publisher: g.Publisher || '', developer: g.Developer || '', genre: g.Genre || '', released: g.Released || '',
+    publisher: g.Publisher || '', developer: g.Developer || '', genre: g.Genre || '', released: g.Released || '', guideUrl: g.GuideURL || '',
     players, achievements,
     sets: [{ id: 0, title: 'Core', type: 'core', isCore: true, badge: imgUrl(g.ImageIcon) }], setsLoaded: false
   };
@@ -675,6 +678,7 @@ function writeLabels() {
     const u = s.user;
     Object.entries({ name: u.name, rank: u.rank, points: u.points, 'true-points': u.truePoints, 'softcore-points': u.softPoints, ratio: u.ratio }).forEach(([k, v]) => writeFile(`user/${k}.txt`, v ?? ''));
     writeFile('rich-presence.txt', u.richPresence);
+    mapGuide.onPresence(u.richPresence).catch(() => {}); // 🗺️ the map follows where you are
     writeFile('user/data.json', JSON.stringify(u, null, 2));
   }
   if (s.game) {
@@ -828,7 +832,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const MEDIA_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.apng', '.webm', '.mp4', '.mov', '.mp3', '.wav', '.ogg', '.m4a']);
 
 // /overlay/<type>: the alerts canvas plus every RetroAchievements data overlay.
-const OVERLAY_TYPES = new Set(['alerts', ...Object.keys(Defaults.overlayDefaults())]);
+const OVERLAY_TYPES = new Set(['alerts', 'map', ...Object.keys(Defaults.overlayDefaults())]); // map: 🗺️ Map & guide (map-overlay.js)
 function sendJson(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); }
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
@@ -932,6 +936,9 @@ const server = http.createServer(async (req, res) => {
       // Guide tab: the guide that came with this version (docs/USER_GUIDE.md).
       if (req.method === 'GET' && p.startsWith('/api/tts/')) { const a = await alertVoice.audio(p.slice(9)); if (!a) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': a.type, 'Content-Length': a.buf.length, 'Cache-Control': 'no-store' }); return res.end(a.buf); }
       if (req.method === 'GET' && p === '/api/guide') { try { res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(path.join(ROOT, 'docs', 'USER_GUIDE.md'))); } catch (e) { return sendJson(res, 404, { error: 'Guide not found' }); } }
+      if (req.method === 'GET' && p === '/api/map/img') { try { const f = await mapGuide.img(url.searchParams.get('u') || ''); return serveFile(req, res, f.file); } catch (e) { res.writeHead(502, { 'Content-Type': 'text/plain' }); return res.end(e.message); } }
+      if (req.method === 'GET' && p === '/api/map') return sendJson(res, 200, Object.assign(mapGuide.state(), { missables: mapGuide.missables(), guideUrl: mapGuide.guideUrl(), game: state.game ? { id: state.game.id, title: state.game.title, console: state.game.console } : null, achievements: state.game ? state.game.achievements.map(a => ({ id: a.id, title: a.title, type: a.type || '', earned: !!a.earned })) : [], presence: (state.user || {}).richPresence || '' }));
+      if (/^\/api\/map\/(next|prev|hide|show|step-next|step-back)$/.test(p)) { try { const w = p.slice(9); if (w === 'next') mapGuide.step(1); else if (w === 'prev') mapGuide.step(-1); else if (w === 'hide') mapGuide.hide(); else if (w === 'show') mapGuide.show(null); else mapGuide.moveStep(w === 'step-next' ? 1 : -1); return sendJson(res, 200, { ok: true }); } catch (e) { return sendJson(res, 400, { error: e.message }); } } // Stream Deck buttons (GET or POST)
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
       if (req.method === 'GET' && p === '/api/prestream') return sendJson(res, 200, prestreamState());
@@ -975,6 +982,24 @@ const server = http.createServer(async (req, res) => {
         } catch (e) { return sendJson(res, 400, { error: e.message }); }
       }
       const body = JSON.parse((await readBody(req, 5 * 1024 * 1024)).toString() || '{}');
+      if (p.startsWith('/api/map/')) { // 🗺️ map & guide
+        const G = mapGuide, w = p.slice(9);
+        try {
+          if (w === 'find') { const r = await G.find(String(body.q || '')); G.s.results = r.slice(0, 60); G.s.index = 0; return sendJson(res, 200, { results: G.s.results.map(m => Object.assign({}, m, { src: G.imgUrl(m.url) })) }); }
+          if (w === 'open') { let m = null; if (body.index != null && G.s.results[+body.index]) { G.s.index = +body.index; m = G.s.results[G.s.index]; } else if (body.url) m = { label: body.label || 'Map', url: String(body.url), source: body.source || '', credit: body.credit || '' }; if (!m) throw new Error('No such map'); G.s.followed = ''; return sendJson(res, 200, G.show(m)); }
+          if (w === 'query') return sendJson(res, 200, await G.showQuery(String(body.q || '')));
+          if (w === 'view') return sendJson(res, 200, { view: G.view(body) });
+          if (w === 'pins') return sendJson(res, 200, { pins: G.pins(body.pins) });
+          if (w === 'guide') return sendJson(res, 200, await G.showGuide(String(body.words || '')));
+          if (w === 'guide-off') { G.hideGuide(); return sendJson(res, 200, { ok: true }); }
+          if (w === 'guide-text') { const a = G.pickAch(String(body.words || '')); return sendJson(res, 200, { title: a ? a.title : '', text: a ? await G.guideFor(a).catch(e => '⚠ ' + e.message) : '', url: G.guideUrl() }); }
+          if (w === 'steps') { if (!Array.isArray(body.list)) throw new Error('Type the steps first — one per line.'); return sendJson(res, 200, { steps: G.setSteps(body.title, body.list) }); } // typed steps only in this edition
+          if (w === 'step') return sendJson(res, 200, { steps: G.moveStep(+body.d || 1) });
+          if (w === 'steps-off') { G.clearSteps(); return sendJson(res, 200, { ok: true }); }
+          if (w === 'test-follow') { G.lastPresence = ''; await G.onPresence(String(body.text || '')); return sendJson(res, 200, { map: G.s.map, followed: G.s.followed }); }
+          return sendJson(res, 404, { error: 'Unknown map action' });
+        } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      }
       if (p === '/api/tts/test') { // 📢 hear one alert's line
         const k = String(body.kind || 'rare'), V = alertVoice.c;
         const sample = { title: 'No Hits on Kraid', points: 25, unlockRate: 1.2, game: (state.game && state.game.title) || 'Super Metroid' };
@@ -1188,6 +1213,6 @@ server.on('error', e => {
 lbScan();
 server.on('upgrade', (req, socket) => { try { wsAccept(req, socket); } catch (e) { socket.destroy(); } });
 server.listen(PORT, HOST, () => {
-  console.log(`\n  Cheevo Studio running → http://localhost:${PORT}\n  Overlays: http://localhost:${PORT}/overlay/<alerts|focus|hunt|goal|recent|list|user|game|progress|presence|media>\n`);
+  console.log(`\n  Cheevo Studio running → http://localhost:${PORT}\n  Overlays: http://localhost:${PORT}/overlay/<alerts|focus|hunt|goal|recent|list|user|game|progress|presence|media|map>\n`);
   if (config.autoStart && config.username && config.apiKey) tracker.start();
 });

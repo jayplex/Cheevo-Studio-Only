@@ -256,6 +256,7 @@
     SwitchFX.play(kind, ghost, ov, { speed: st.speed });
   }
   function render() {
+    if (type === 'map') return; // map-overlay.js draws /overlay/map
     if (type === 'alerts' || !config || !state) return;
     const o = config.overlays[type]; if (!o || !R[type]) { root.innerHTML = '<div style="color:#fff;padding:20px">Unknown overlay: ' + esc(type) + '</div>'; return; }
     let ov = root.firstElementChild;
@@ -384,7 +385,7 @@
   es.addEventListener('clear', () => { if (queue) queue.clear(); });
   // "Preview game switch" in the Overlays tab: replay a switch on the current content.
   es.addEventListener('switch-test', e => {
-    if (!config || !state || type === 'alerts') return;
+    if (!config || !state || type === 'alerts' || type === 'map') return;
     const d = JSON.parse(e.data || '{}'), ov = root.firstElementChild, o = config.overlays[type]; if (!ov || !o) return;
     if (d.only && d.only !== type) return;
     const g = makeGhost(ov); if (!g) return;
