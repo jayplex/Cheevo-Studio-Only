@@ -237,7 +237,8 @@
   const commonOverlay = {
     background: '#00ff00', transparent: true, font: 'Rubik', fontSize: 22, color: '#ffffff', accent: '#f5c542',
     outlineColor: '#000000', outlineSize: 0, panel: true, panelColor: 'rgba(15,17,28,0.85)', radius: 12, padding: 16,
-    decor: 'none', decorColor: '#ffffff', decorOpacity: 0.15, frame: 'none', borderColor: '#ffffff', theme: '', switchAnim: '', switchOwn: false
+    decor: 'none', decorColor: '#ffffff', decorOpacity: 0.15, frame: 'none', borderColor: '#ffffff', theme: '', switchAnim: '', switchOwn: false,
+    textAlign: 'left', headingAlign: 'same', vAlign: 'top', picPos: 'left', lineHeight: 1.3, letterSpacing: 0, textTransform: 'none', headingSize: 1, headingUpper: true, textShadow: 'none'
   };
 
   function overlayDefaults() {

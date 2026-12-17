@@ -89,3 +89,42 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .media-cyc { position: relative; }
 .ov .panel.media-cyc > img { position: absolute !important; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s ease; }
 .ov .panel.media-cyc > img.on { opacity: 1; }
+
+/* ---- text layout (All overlays → Text & layout) ---- */
+.ov[class*="ta-"] { line-height: var(--lh, 1.3); letter-spacing: var(--ls, 0); }
+.ov[class*="ta-"] .t, .ov[class*="ta-"] .d, .ov[class*="ta-"] .v, .ov[class*="ta-"] .when, .ov[class*="ta-"] .presence span { text-transform: var(--tt, none); }
+.ov.ta-center { text-align: center; } .ov.ta-right { text-align: right; } .ov.ta-justify { text-align: justify; }
+.ov .heading { font-size: calc(.7em * var(--hs, 1)); }
+.ov.hd-plain .heading, .ov.hd-plain .set-head, .ov.hd-plain .rows .k, .ov.hd-plain .inline .k { text-transform: none; letter-spacing: normal; }
+.ov.ha-left .heading { text-align: left; } .ov.ha-center .heading { text-align: center; } .ov.ha-right .heading { text-align: right; }
+/* vertical position of the content inside the panel */
+.ov.va-middle > .panel { justify-content: center; } .ov.va-bottom > .panel { justify-content: flex-end; }
+.ov.va-middle > .panel > .heading, .ov.va-bottom > .panel > .heading { margin-top: 0; }
+/* picture + text rows: focus, recent unlocks, user / game boxes */
+.ov.ta-center .focus, .ov.ta-center .recent-item, .ov.ta-center .with-pic { justify-content: center; }
+.ov.ta-right .focus, .ov.ta-right .recent-item, .ov.ta-right .with-pic { justify-content: flex-end; }
+.ov.pic-right .focus, .ov.pic-right .recent-item, .ov.pic-right .with-pic { flex-direction: row-reverse; }
+.ov.pic-right.ta-left .focus, .ov.pic-right.ta-left .recent-item, .ov.pic-right.ta-left .with-pic { justify-content: flex-end; }
+.ov.pic-right.ta-right .focus, .ov.pic-right.ta-right .recent-item, .ov.pic-right.ta-right .with-pic { justify-content: flex-start; }
+.ov.pic-right.ta-justify .focus > :not(img), .ov.pic-right.ta-justify .recent-item > :not(img) { flex: 1; }
+.ov.pic-top .focus, .ov.pic-top .recent-item, .ov.pic-top .with-pic { flex-direction: column; align-items: flex-start; gap: .5em; }
+.ov.pic-top.ta-center .focus, .ov.pic-top.ta-center .recent-item, .ov.pic-top.ta-center .with-pic { align-items: center; }
+.ov.pic-top.ta-right .focus, .ov.pic-top.ta-right .recent-item, .ov.pic-top.ta-right .with-pic { align-items: flex-end; }
+.ov.pic-top .with-pic > :not(img) { align-self: stretch; }
+/* badge grid and single-line layouts */
+.ov.ta-center .grid, .ov.ta-center .inline { justify-content: center; } .ov.ta-right .grid, .ov.ta-right .inline { justify-content: flex-end; }
+.ov.ta-justify .grid { justify-content: space-between; } .ov.ta-justify .inline { justify-content: space-between; }
+.ov.ta-center .list-head, .ov.ta-center .set-head { justify-content: center; gap: .8em; }
+.ov.ta-right .list-head, .ov.ta-right .set-head { justify-content: flex-end; gap: .8em; }
+/* label / value rows: centred = labels meet values in the middle; right = everything to the right edge */
+.ov.ta-center .rows { grid-template-columns: 1fr 1fr; } .ov.ta-center .rows .k { text-align: right; } .ov.ta-center .rows .v { text-align: left; }
+.ov.ta-right .rows { grid-template-columns: 1fr auto; } .ov.ta-right .rows .k { text-align: right; } .ov.ta-right .rows .v { text-align: right; }
+.ov.ta-justify .rows .v { text-align: right; }
+.ov.ta-center .set-row .v { text-align: center; }
+/* presence line: follows the alignment unless it scrolls */
+.ov.ta-center .presence:not(.marquee) { justify-content: center; } .ov.ta-right .presence:not(.marquee) { justify-content: flex-end; }
+/* text shadow */
+.ov.tsh-soft .panel { text-shadow: 0 2px 6px rgba(0,0,0,.55); }
+.ov.tsh-strong .panel { text-shadow: 0 2px 0 #000, 0 3px 10px rgba(0,0,0,.8); }
+.ov.tsh-glow .panel { text-shadow: 0 0 10px var(--accent), 0 0 2px var(--accent); }
+.ov.tsh-retro .panel { text-shadow: .08em .08em 0 var(--accent); }

@@ -39,6 +39,15 @@
       '--r': o.radius + 'px', '--pad': o.padding + 'px', '--bs': (o.badgeSize || 64) + 'px', '--gap': (o.gap || 6) + 'px',
       '--bar': o.barColor || o.accent, '--bar-bg': o.barBg || 'rgba(255,255,255,.12)'
     };
+    // Text layout: alignment, vertical position, picture side, spacing, capitals, shadow (not on credits / game art, which lay out themselves).
+    if (type !== 'credits' && type !== 'media') {
+      const ta = ['left', 'center', 'right', 'justify'].includes(o.textAlign) ? o.textAlign : 'left', ha = ['left', 'center', 'right'].includes(o.headingAlign) ? o.headingAlign : (ta === 'justify' ? 'left' : ta);
+      for (const c of [...el.classList]) if (/^(ta|ha|va|pic|tsh)-/.test(c)) el.classList.remove(c);
+      el.classList.add('ta-' + ta, 'ha-' + ha, 'va-' + (['top', 'middle', 'bottom'].includes(o.vAlign) ? o.vAlign : 'top'), 'pic-' + (['left', 'right', 'top'].includes(o.picPos) ? o.picPos : 'left'), 'tsh-' + (o.textShadow || 'none'));
+      el.classList.toggle('hd-plain', o.headingUpper === false);
+      el.style.setProperty('--lh', +o.lineHeight > 0 ? +o.lineHeight : 1.3); el.style.setProperty('--ls', (+o.letterSpacing || 0) + 'em');
+      el.style.setProperty('--tt', o.textTransform || 'none'); el.style.setProperty('--hs', +o.headingSize > 0 ? +o.headingSize : 1);
+    }
     for (const k in v) el.style.setProperty(k, v[k]);
     el.classList.toggle('outline', o.outlineSize > 0);
     document.body.style.background = o.transparent ? 'transparent' : o.background;

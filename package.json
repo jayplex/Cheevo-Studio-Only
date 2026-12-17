@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.25.6",
+  "version": "1.25.7",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -16,6 +16,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.25.7": "Overlays → All overlays (or any single overlay) has new text & layout options: text alignment (left, centre, right, justified), heading alignment, vertical position, picture/badge position (left, right, above), line spacing, letter spacing, letter case, heading size, capitals for headings and labels, and text shadows.",
     "1.25.6": "Automatic updates are now only checked once, when the app starts — never in the middle of a stream. Check for updates on the Setup tab still works any time.",
     "1.25.5": "RetroAchievements is now always checked every 30 seconds.",
     "1.25.4": "Setup → Updates has a 🔑 GitHub token box for when this edition's repository is private: paste a fine-grained token with read-only Contents access to Cheevo-Studio-Only and the app checks and installs updates through it. The token stays in config.json on your PC and is never shown again.",

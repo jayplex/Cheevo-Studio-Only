@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.25.6. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.25.7. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus and Media tabs, with no Twitch, chat or chatbot features. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -136,7 +136,7 @@ URLs start with `http://localhost:4747`. Pick an overlay at the top to edit it; 
 
 **⚙ All overlays** (first button) holds settings shared by every overlay:
 
-- **Look** — transparency, panel, colours, fonts, pattern and frame.
+- **Look** — transparency, panel, colours, fonts, pattern and frame, plus **text & layout**: **Text alignment** (left, centre, right or justified — badge rows, label/value boxes and headers follow it), **Heading alignment** (or the same as the text), **Vertical position** in the panel (top, middle, bottom), **Picture / badge position** (left, right or above the text), **Line spacing**, **Letter spacing**, **Letter case**, **Heading size**, **Headings & labels in capitals** and a **Text shadow** (soft, strong, accent glow or retro offset). Like everything here, each overlay can set its own.
 - **Game switch animation** — see below.
 - **Overlays with their own settings** — which overlays override something, with **Open** and **↺ Use All overlays**.
 
@@ -215,6 +215,7 @@ All URLs start with `http://localhost:4747`. In OBS: **Sources → + → Browser
 
 The change list is shown on the Setup tab after each update.
 
+- **1.25.7** — Overlays: text alignment (centre, right, justified…), heading alignment, vertical position, picture position, line and letter spacing, letter case, heading size and text shadows.
 - **1.25.6** — Automatic updates are only checked when the app starts, never mid-stream.
 - **1.25.5** — RetroAchievements is checked every 30 seconds.
 - **1.25.4** — Updates can come from a private GitHub repository: paste a read-only GitHub token under Setup → Updates → 🔑 GitHub token.

@@ -979,7 +979,16 @@
     { p: 'outlineColor', l: 'Text outline colour', t: 'color' }, { p: 'outlineSize', l: 'Text outline size', t: 'range', min: 0, max: 8, step: 0.5 },
     { p: 'decor', l: 'Panel pattern', t: 'select', o: D.PATTERNS, show: o => o.panel }, { p: 'decorColor', l: 'Pattern colour', t: 'color', show: o => o.panel && o.decor !== 'none' },
     { p: 'decorOpacity', l: 'Pattern strength', t: 'range', min: 0, max: 1, step: 0.01, show: o => o.panel && o.decor !== 'none' },
-    { p: 'frame', l: 'Panel frame', t: 'select', o: D.FRAMES, show: o => o.panel }, { p: 'borderColor', l: 'Frame colour', t: 'color', show: o => o.panel && o.frame !== 'none' }
+    { p: 'frame', l: 'Panel frame', t: 'select', o: D.FRAMES, show: o => o.panel }, { p: 'borderColor', l: 'Frame colour', t: 'color', show: o => o.panel && o.frame !== 'none' },
+    // Text & layout
+    { p: 'textAlign', l: 'Text alignment', t: 'select', o: [['left', 'Left'], ['center', 'Centre'], ['right', 'Right'], ['justify', 'Justified (spread to both edges)']] },
+    { p: 'headingAlign', l: 'Heading alignment', t: 'select', o: [['same', 'Same as the text'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']] },
+    { p: 'vAlign', l: 'Vertical position', t: 'select', o: [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']] },
+    { p: 'picPos', l: 'Picture / badge position', t: 'select', o: [['left', 'Left of the text'], ['right', 'Right of the text'], ['top', 'Above the text']] },
+    { p: 'lineHeight', l: 'Line spacing', t: 'range', min: 0.9, max: 2.2, step: 0.05 }, { p: 'letterSpacing', l: 'Letter spacing', t: 'range', min: -0.05, max: 0.4, step: 0.01 },
+    { p: 'textTransform', l: 'Letter case', t: 'select', o: [['none', 'As written'], ['uppercase', 'ALL CAPITALS'], ['lowercase', 'all lowercase'], ['capitalize', 'Capitalise Each Word']] },
+    { p: 'headingSize', l: 'Heading size', t: 'range', min: 0.5, max: 2.5, step: 0.05 }, { p: 'headingUpper', l: 'Headings & labels in capitals', t: 'checkbox' },
+    { p: 'textShadow', l: 'Text shadow', t: 'select', o: [['none', 'None'], ['soft', 'Soft'], ['strong', 'Strong'], ['glow', 'Glow (accent colour)'], ['retro', 'Retro offset (accent colour)']] }
   ];
   const SPECIFIC = {
     focus: [{ p: 'heading', l: 'Heading (empty = none)' }, { p: 'showSet', l: 'Tag bonus-set achievements', t: 'checkbox' }, { p: 'mode', l: 'Which achievement', t: 'select', o: [['manual', 'Manual (Focus tab)'], ['next', 'Next locked'], ['last', 'Last unlocked']] }, { p: 'showBadge', l: 'Badge', t: 'checkbox' }, { p: 'showPoints', l: 'Points', t: 'checkbox' }, { p: 'showDescription', l: 'Description', t: 'checkbox' }, { p: 'badgeSize', l: 'Badge size', t: 'range', min: 32, max: 256 }],
@@ -1011,7 +1020,10 @@
   const INHERIT = COMMON.map(f => f.p).filter(p => p !== 'size');
   let allPreview = 'game';
   function overlayAll() {
-    if (config.overlayAll && Object.keys(config.overlayAll).length) return config.overlayAll;
+    if (config.overlayAll && Object.keys(config.overlayAll).length) {
+      const d = D.overlayDefaults().focus; for (const p of INHERIT) if (config.overlayAll[p] === undefined && d[p] !== undefined) config.overlayAll[p] = d[p]; // settings added in later versions
+      return config.overlayAll;
+    }
     // First time: start from the value most overlays already use; overlays that differ keep theirs as their own.
     const g = {};
     for (const p of INHERIT) {
@@ -1042,7 +1054,7 @@
       if (['transparent', 'panel', 'decor', 'frame'].includes(p)) rerender();
     };
     const look = document.createElement('details'); look.className = 'section'; look.open = true;
-    look.innerHTML = '<summary>Look <span class="sub">colours, fonts, panel</span></summary><div class="body"></div>';
+    look.innerHTML = '<summary>Look <span class="sub">colours, fonts, panel, text alignment &amp; layout</span></summary><div class="body"></div>';
     COMMON.filter(f => f.p !== 'size').forEach(f => { if (!f.show || f.show(G)) $('.body', look).appendChild(field(G, f, setAll)); });
     form.appendChild(look);
     // Game switch, for every overlay
