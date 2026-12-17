@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.26.1. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.26.2. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -279,6 +279,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.26.2** — The list overlay's "Moving up" styles now look clearly different from each other.
 - **1.26.1** — A **Guide** tab: this guide inside the app, with contents and search, always matching your version.
 - **1.26.0** — Big update: 🎯 Achievement hunt (pick achievements, live checklist overlay), 🏁 Session goal bar overlay, 💎 Legendary ultra-rare alert style, 🎥 OBS scene autopilot that returns to your scene after the time you set, BRB when idle and alert volume per scene, 🧪 Pre-stream check button and 💾 settings export / import on the Setup tab.
 - **1.25.9** — Millisecond settings (Stay on screen, enter/exit durations, delays, sound timings…) have a box next to the slider where you can type milliseconds (8000) or seconds (8s, 1.5 sec, 1m) — it's converted to ms for you.

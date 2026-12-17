@@ -184,11 +184,18 @@
     const glow = `drop-shadow(0 0 ${r.width * .25}px ${col})`, T = (x, y, s, rot) => ({ transform: `translate(${x}px,${y}px) scale(${s}) rotate(${rot || 0}deg)` });
     let kf, dur = ms, easing = 'ease-in-out';
     const lift = Math.max(r.height * 1.4, dist * .35);
+    // A sideways direction to the path, turned towards the middle of the screen, so arcs and hops stay visible
+    // even when the badge travels to the top corner (with “unlocked first” it always does).
+    let nx = dist ? -dy / dist : 0, ny = dist ? dx / dist : -1;
+    { const cx = innerWidth / 2 - (r.left + r.width / 2 + dx / 2), cy = innerHeight / 2 - (r.top + r.height / 2 + dy / 2); if (nx * cx + ny * cy < 0) { nx = -nx; ny = -ny; } }
+    const along = (n, f) => { const out = []; for (let i = 0; i <= n; i++) { const t = i / n, q = f(t, i); out.push({ ...T(dx * (1 - q.p) + nx * q.b, dy * (1 - q.p) + ny * q.b, q.s, q.rot), offset: t, ...(q.extra || {}) }); } return out; };
+    const bulge = Math.min(Math.max(r.height * 2, dist * .45), Math.max(innerWidth, innerHeight) * .35);
     switch (kind) {
-      case 'slide': kf = [T(dx, dy, 1), { ...T(dx * .5, dy * .5, 1.25), offset: .5 }, T(0, 0, 1)]; easing = 'cubic-bezier(.5,0,.2,1)'; break;
-      case 'hop': { kf = []; const hops = Math.max(2, Math.min(5, Math.round(dist / (r.width * 2.5)) || 2));
-        for (let i = 0; i <= hops * 2; i++) { const t = i / (hops * 2), up = i % 2 ? -r.height * 1.1 : 0; kf.push({ ...T(dx * (1 - t), dy * (1 - t) + up, i % 2 ? 1.15 : 1, 0), offset: t }); }
-        dur = ms * 1.3; easing = 'linear'; break; }
+      case 'slide': // straight line, no growing, a small overshoot and settle
+        kf = [T(dx, dy, 1), { ...T(-dx * .06, -dy * .06, 1), offset: .82 }, { ...T(dx * .02, dy * .02, 1), offset: .92 }, T(0, 0, 1)]; easing = 'cubic-bezier(.3,0,.3,1)'; break;
+      case 'hop': { const hops = Math.max(3, Math.min(6, Math.round(dist / (r.width * 2.5)) || 3)), h = r.height * 1.3;
+        kf = along(hops * 8, (t, i) => { const ph = (t * hops) % 1; return { p: t, b: Math.sin(ph * Math.PI) * h, s: 1 + Math.sin(ph * Math.PI) * .15, rot: 0 }; });
+        dur = ms * 1.4; easing = 'linear'; break; }
       case 'warp': {
         const out = part(`<img src="${img.src}" style="width:${r.width}px;height:${r.height}px;display:block;border-radius:6px">`, `left:${f.left}px;top:${f.top}px`);
         done(out.animate([{ transform: 'scale(1) rotate(0)', opacity: 1, filter: 'brightness(1)' }, { transform: 'scale(1.3) rotate(0)', opacity: 1, filter: 'brightness(3)', offset: .3 }, { transform: 'scale(0) rotate(180deg)', opacity: 0, filter: 'brightness(3)' }], { duration: ms * .5, easing: 'ease-in', fill: 'forwards' }), out);
@@ -199,10 +206,12 @@
         kf = [T(dx, dy, 1), { ...T(dx * .05, dy * .05, 1.1), offset: .85 }, T(0, 0, 1)]; dur = ms * .6; easing = 'cubic-bezier(.7,0,.3,1)';
         for (let g = 1; g <= 4; g++) { const gh = part(`<img src="${img.src}" style="width:${r.width}px;height:${r.height}px;display:block;border-radius:6px;opacity:${.5 - g * .1}">`, `left:${r.left}px;top:${r.top}px`); done(gh.animate(kf, { duration: dur, easing, delay: g * 35, fill: 'backwards' }), gh); }
         break; }
-      case 'rise': kf = [T(dx, dy, 1), { ...T(dx, dy - lift * 1.5, 1.3), opacity: 0, offset: .4 }, { ...T(0, -lift * 1.5, 1.3), opacity: 0, offset: .5 }, { ...T(0, 0, 1.1), opacity: 1, offset: .85 }, T(0, 0, 1)]; dur = ms * 1.4; break;
+      case 'rise': { const up = Math.min(lift * 1.5, Math.max(0, f.top) + r.height * .5), drop = Math.max(r.height * 1.5, Math.min(lift * 1.5, Math.max(0, r.top)));
+        kf = [T(dx, dy, 1), { ...T(dx, dy - up, 1.3), opacity: 0, offset: .4 }, { ...T(0, -drop, 1.3), opacity: 0, offset: .5 }, { ...T(0, 0, 1.1), opacity: 1, offset: .85 }, T(0, 0, 1)]; dur = ms * 1.4; break; }
       case 'spiral': { kf = []; for (let i = 0; i <= 12; i++) { const t = i / 12, a = t * Math.PI * 4, rad = Math.sin(t * Math.PI) * r.width * 1.2; kf.push({ ...T(dx * (1 - t) + Math.cos(a) * rad, dy * (1 - t) + Math.sin(a) * rad, 1 + Math.sin(t * Math.PI) * .5, t * 720), offset: t }); } dur = ms * 1.3; easing = 'ease-in-out'; break; }
-      case 'bubble': { kf = []; for (let i = 0; i <= 10; i++) { const t = i / 10; kf.push({ ...T(dx * (1 - t) + Math.sin(t * Math.PI * 3) * r.width * .4, dy * (1 - t) - Math.sin(t * Math.PI) * lift, 1 + Math.sin(t * Math.PI) * .4), offset: t }); } dur = ms * 1.6; break; }
-      default: kf = [T(dx, dy, 1), { ...T(dx * .5, dy * .5 - lift, 1.7), offset: .5 }, T(0, 0, 1)]; dur = ms * 1.1; // fly
+      case 'bubble': { kf = along(20, t => ({ p: t, b: Math.sin(t * Math.PI * 4) * r.width * .7 + Math.sin(t * Math.PI) * bulge * .4, s: 1 + Math.sin(t * Math.PI) * .45, rot: Math.sin(t * Math.PI * 4) * 12 })); dur = ms * 1.7; easing = 'linear'; break; }
+      default: // fly: a big swooping arc with a full spin, growing in the middle
+        kf = along(16, t => ({ p: t, b: Math.sin(t * Math.PI) * bulge, s: 1 + Math.sin(t * Math.PI) * .8, rot: t * 360 })); dur = ms * 1.1;
     }
     kf = kf.map(k => k.filter ? k : { ...k, filter: glow });
     img.style.opacity = '0';
