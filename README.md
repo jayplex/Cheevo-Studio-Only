@@ -1,6 +1,6 @@
 # Cheevo Studio — Tracker edition
 
-A RetroAchievements tracker for streamers, with OBS overlays and an achievement alert designer. This is the **tracker-only edition** of [Cheevo Studio](https://github.com/jayplex/cheevo-studio): it has just the **Setup, Themes, Alerts, Overlays, Focus and Media** tabs, with no Twitch, chat or chatbot features. It works with any streaming app that has a Browser Source (OBS, Streamlabs, Meld…) and runs on Windows, macOS and Linux.
+A RA for streamers, with OBS overlays and an achievement alert designer. This is the **tracker-only edition** of [Cheevo Studio](https://github.com/jayplex/cheevo-studio): it has just the **Setup, Themes, Alerts, Overlays, Focus and Media** tabs, with no Twitch, chat or chatbot features. It works with any streaming app that has a Browser Source (OBS, Streamlabs, Meld…) and runs on Windows, macOS and Linux.
 
 📖 **[Read the user guide](docs/USER_GUIDE.md)**: every tab and feature explained.
 
