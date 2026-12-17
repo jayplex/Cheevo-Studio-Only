@@ -511,7 +511,7 @@
         { p: 'animation.delayMs', l: 'Card entrance delay (ms)', t: 'range', min: 0, max: 15000, step: 50 },
         { p: 'animation.in', l: 'Enter', t: 'select', o: D.ANIMS_IN }, { p: 'animation.inMs', l: 'Enter duration (ms)', t: 'range', min: 0, max: 3000, step: 50 },
         { p: 'animation.easing', l: 'Enter easing', t: 'select', o: EASINGS },
-        { p: 'animation.hold', l: 'Stay on screen (ms)', t: 'range', min: 500, max: 20000, step: 250 },
+        { p: 'animation.hold', l: 'Stay on screen (ms — up to 60000 = 1 minute)', t: 'range', min: 500, max: 60000, step: 250 },
         { p: 'animation.out', l: 'Exit', t: 'select', o: D.ANIMS_OUT }, { p: 'animation.outMs', l: 'Exit duration (ms)', t: 'range', min: 0, max: 3000, step: 50 }
       ]],
       ['Effects', '', [
