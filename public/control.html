@@ -67,6 +67,7 @@
         <div id="lb-current"></div>
       </div>
     </div>
+    <div id="obs" data-head="no"></div>
     <div class="card">
       <h2>Updates</h2>
       <div id="upd-status" class="upd"></div>
@@ -127,6 +128,7 @@
           <button id="btn-reset-styles" class="sm">Restore presets</button>
           <input id="import-file" type="file" accept=".json" hidden>
         </div>
+        <div id="legend-row"></div>
         <h3>Overlay canvas</h3>
         <label>Alerts overlay size <select id="cv-preset">
           <option value="1280x720">1280 × 720 — default</option>
@@ -188,13 +190,18 @@
 
   <!-- FOCUS -->
   <section id="tab-focus" class="tab">
+    <div class="cols" id="focus-top"><div class="card" id="hunt-card"></div></div>
     <div class="card">
       <h2>Focus achievement</h2>
-      <div class="row">
+      <div class="row wrap">
         <label>Mode <select id="focus-mode">
           <option value="manual">Manual – click a badge below</option>
           <option value="next">Automatic – next locked achievement</option>
           <option value="last">Automatic – last unlocked</option>
+        </select></label>
+        <label>Clicking a badge <select id="focus-pick">
+          <option value="focus">⭐ makes it the Focus achievement</option>
+          <option value="hunt">🎯 adds it to / removes it from the hunt</option>
         </select></label>
       </div>
       <div id="focus-grid" class="focus-grid"></div>
@@ -220,6 +227,7 @@
 <script src="/js/alert-engine.js"></script>
 <script src="/js/themes.js"></script>
 <script src="/js/control.js"></script>
+<script src="/js/obs-ui.js"></script>
 <script src="/js/list-fx.js"></script>
 <script src="/js/switch-fx.js"></script>
 </body>

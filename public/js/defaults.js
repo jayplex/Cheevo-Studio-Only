@@ -121,8 +121,27 @@
     return s;
   }
 
+  function legendaryStyle(maxRate) {
+    return makeStyle({
+      id: 'legendary', name: `💎 Legendary ultra-rare (≤ ${maxRate || 1}% of players)`,
+      match: { kind: 'achievement', maxUnlockRate: maxRate || 1 },
+      layout: 'stacked',
+      position: { anchor: 'center', y: -40, width: 700 },
+      colors: { bg: '#1a0630', bg2: '#3d0a2e', angle: 160, heading: '#ff4fd8', title: '#ffffff', text: '#ffd6f5', border: '#ff4fd8', borderWidth: 3, glow: 'rgba(255,79,216,0.75)', glowSize: 70, pillBg: '#ffd84f', pill: '#2a0a1f' },
+      fonts: { heading: 'Audiowide', headingSize: 18, titleSize: 36, letterSpacing: 4 },
+      text: { heading: '💎 Legendary Unlock 💎', footer: 'Only {unlockRate}% of players have this', pill: '{points}' },
+      badge: { size: 150, shape: 'circle' },
+      decor: { pattern: 'stars', color: '#ffffff', opacity: 0.35 },
+      animation: { in: 'zoom', inMs: 900, hold: 9000, out: 'blur', outMs: 700 },
+      effects: { confetti: true, particleShape: 'stars', confettiCount: 260, confettiColors: '#ff4fd8,#ffd84f,#ffffff,#9b6bff,#4dd4ff', shine: true, pulse: true, shake: true, flash: true },
+      sound: { synth: 'secret', volume: 0.75 }
+    });
+  }
+
   function presetStyles() {
     return [
+      // The flashiest one, for unlocks almost nobody has. Its threshold is its own “≤ this % of players” rule.
+      legendaryStyle(),
       makeStyle({
         id: 'rare', name: 'Ultra rare (≤ 3% of players)',
         match: { kind: 'achievement', maxUnlockRate: 3 },
@@ -260,6 +279,15 @@
         achievements: label('Achievements'), points: label('Points'), truePoints: label('RetroPoints'), percent: label('Completion')
       } }),
       presence: o({ prefix: '', marquee: true, align: 'left', size: '800x80' }),
+      // Achievement hunt (/overlay/hunt): the achievements picked on the Focus tab, ticked off live.
+      hunt: o({ heading: '🎯 Achievement hunt', progress: 'count', progressPos: 'heading', showBadge: true, badgeSize: 48, showPoints: true, showDescription: false, showSet: true,
+        doneStyle: 'strike', doneColor: '#5cff9d', check: 'box', doneOrder: 'keep', grayscaleTodo: false, numbered: false, rowGap: 6, barColor: '#5cff9d', barBg: 'rgba(255,255,255,0.12)',
+        tickMotion: 'stamp', tickEffect: 'sparkle', tickSound: 'coin', tickVolume: 0.6, tickText: '', highlightSec: 8,
+        completeFx: 'fireworks', completeText: '🏆 Hunt complete!', completeSound: 'victory', emptyText: 'No hunt set up yet', autoScroll: true, scrollSec: 25, size: '520x420' }),
+      // Session goal (/overlay/goal): a progress bar towards the goal set on the Focus tab.
+      goal: o({ heading: '', showLabel: true, showNumbers: true, showPercent: true, numbersPos: 'right', barStyle: 'rounded', barHeight: 26, barColor: '#5cff9d', barColor2: '#4dd4ff', barBg: 'rgba(255,255,255,0.12)',
+        barShine: true, reachedColor: '#ffd84f', reachedText: '🎉 Goal reached!', celebrateFx: 'confetti', celebrateFx2: 'fireworks', celebrateSound: 'tada', celebrateVolume: 0.7, celebrateSec: 8, keepGlow: true,
+        emptyText: 'No goal set', size: '800x130' }),
       media: o({ image: 'boxart', fallback: 'boxart', cycleTypes: 'box,box3d,logo,cart', cycleSec: 8, fit: 'contain', pixelated: false, panel: false, size: '400x400' })
     };
   }
@@ -268,14 +296,25 @@
     return {
       username: '', apiKey: '', pollSeconds: 30, hardcoreOnly: true, autoStart: true, trackSubsets: true,
       focusId: 0,
-      alerts: { gapMs: 600, batchThreshold: 4, muted: false, canvas: { width: 1280, height: 720, fit: false, padding: 20 }, styles: presetStyles() },
+      // presetsAdded: built-in styles that came in an update and were already offered once (so deleting one sticks).
+      alerts: { gapMs: 600, batchThreshold: 4, muted: false, canvas: { width: 1280, height: 720, fit: false, padding: 20 }, styles: presetStyles(), presetsAdded: ['legendary'] },
+      // Achievement hunt lists: { gameId: [achievement ids] }, changed only through /api/hunt.
+      huntLists: {},
+      // Session goal: counted from the start of the session (achievements, points, RetroPoints) or the game's completion.
+      goal: { enabled: false, type: 'achievements', target: 10, label: 'Tonight’s goal', gapHours: 4 },
       overlays: overlayDefaults(), theme: 'studio',
       launchbox: { enabled: false, dir: '', overrides: {} }, // off = images come from the RetroAchievements website
       updates: { auto: true },
       // Game-switch animation for every data overlay (each overlay can pick its own on the Overlays tab).
-      overlayFx: { switchAnim: 'cycle', speed: 1, pool: [], onLoad: false }
+      overlayFx: { switchAnim: 'cycle', speed: 1, pool: [], onLoad: false },
+      // OBS (obs-websocket v5, built into OBS 28+): scene autopilot, BRB when idle, alert volume per scene. See obs.js.
+      // rules: { id, enabled, event, scene, seconds, rareAt (%) }
+      // volumes: { scene, percent } — alert loudness on that OBS scene; other scenes use defaultVolume.
+      obs: { enabled: false, host: 'localhost', port: 4455, password: '', onlyLive: false, rules: [],
+        idle: { enabled: false, scene: '', minutes: 10, onlyLive: true, returnOnActivity: true },
+        volumes: [], defaultVolume: 100 }
     };
   }
 
-  return { FONTS, SYSTEM_FONTS, TOKENS, ANIMS_IN, ANIMS_OUT, LAYOUTS, ANCHORS, KINDS, KEY_MODES, PATTERNS, FRAMES, PARTICLES, BADGE_FILTERS, SYNTHS, SOUND_GROUPS, SYNTH_OPTIONS, LB_ART, commonOverlay, baseStyle, makeStyle, presetStyles, overlayDefaults, config, merge };
+  return { FONTS, SYSTEM_FONTS, TOKENS, ANIMS_IN, ANIMS_OUT, LAYOUTS, ANCHORS, KINDS, KEY_MODES, PATTERNS, FRAMES, PARTICLES, BADGE_FILTERS, SYNTHS, SOUND_GROUPS, SYNTH_OPTIONS, LB_ART, commonOverlay, baseStyle, makeStyle, presetStyles, legendaryStyle, overlayDefaults, config, merge };
 });

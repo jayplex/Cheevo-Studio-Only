@@ -10,3 +10,5 @@ node_modules/
 cheevo-studio.log
 .update-version
 tools/
+.session.json
+.session.json.tmp

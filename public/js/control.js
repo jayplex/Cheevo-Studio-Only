@@ -72,6 +72,7 @@
     if (b.dataset.tab === 'alerts') fitPreview();
     if (b.dataset.tab === 'overlays') renderOverlayTab();
     if (b.dataset.tab === 'themes') renderThemes();
+    if (b.dataset.tab === 'setup' && window.ObsUI) window.ObsUI.show();
     location.hash = b.dataset.tab;
   });
 
@@ -343,6 +344,20 @@
       $('input', el).onchange = e => { config.alerts.styles[idx()].enabled = e.target.checked; edited('alerts'); renderStyleList(); };
       $('.up', el).onclick = () => move(idx(), -1); $('.down', el).onclick = () => move(idx(), 1);
     });
+    renderLegendRow();
+  }
+  // 💎 The built-in ultra-rare alert: offered here when your styles have none (e.g. you deleted it, or restored an old backup).
+  function renderLegendRow() {
+    const box = $('#legend-row'); if (!box) return;
+    const st = config.alerts.styles, has = st.some(s => s.id === 'legendary' || s.id === 'rare-legend-x' || (s.match.kind === 'achievement' && s.match.maxUnlockRate > 0 && s.match.maxUnlockRate <= 1));
+    box.className = has ? '' : 'legend-row'; if (has) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="hint" style="margin:0 0 6px">💎 <b>Ultra-rare alert</b> — a flashy alert just for unlocks almost nobody has.</div><div class="row wrap"><label style="flex:1">For unlocks by at most … % of players<input type="number" id="legend-rate" min="0.01" max="100" step="0.1" value="1"></label><button class="sm primary" id="legend-add">💎 Add ultra-rare alert style</button></div>`;
+    $('#legend-add').onclick = () => {
+      const rate = Math.max(0.01, Math.min(100, +$('#legend-rate').value || 1)), s = D.legendaryStyle(rate); s.id = uid('legendary');
+      let at = st.findIndex(x => x.match.kind === 'achievement' && x.match.maxUnlockRate > 0 && x.match.maxUnlockRate >= rate); if (at < 0) at = st.findIndex(x => x.match.kind === 'achievement');
+      st.splice(Math.max(0, at), 0, s); selStyleId = s.id; edited('alerts'); renderStyleList(); renderEditor(); refreshPreview(true);
+      toast('Added — it plays for unlocks by ≤ ' + rate + '% of players. Change that under “Only if unlocked by ≤ this % of players”.');
+    };
   }
   // Priority only matters among styles of the same kind, so ▲▼ swap with the neighbour in the same group.
   function move(i, d) {
@@ -984,7 +999,9 @@
   // ============================================================ overlays tab
   const OVERLAYS = [
     ['alerts', 'Alerts', 'Canvas for unlock, mastery, beaten and batch alerts (size set in the Alerts tab).'],
-    ['focus', 'Focus', 'One achievement you are going for.'], ['recent', 'Recent unlocks', 'Your latest unlocks in this game.'],
+    ['focus', 'Focus', 'One achievement you are going for.'], ['hunt', 'Achievement hunt', 'A checklist of the achievements you picked to hunt (Focus tab) — they tick off live as you unlock them.'],
+    ['goal', 'Session goal', 'A progress bar towards tonight’s goal — achievements, points, RetroPoints or completion — with a celebration when you reach it.'],
+    ['recent', 'Recent unlocks', 'Your latest unlocks in this game.'],
     ['list', 'Achievement list', 'Every badge in the game, locked ones greyed out.'], ['user', 'User info', 'Rank, points, RetroPoints, ratio.'],
     ['game', 'Game info', 'Title, console, developer, publisher, genre, release.'], ['progress', 'Game progress', 'Achievements and points earned, with a bar.'],
     ['presence', 'Rich presence', 'What the emulator says you are doing.'], ['media', 'Game art', 'Box art, title screen, in-game shot or icon — or your LaunchBox artwork (box, 3D box, clear logo, cart, fanart...).']
@@ -1012,6 +1029,24 @@
   ];
   const SPECIFIC = {
     focus: [{ p: 'heading', l: 'Heading (empty = none)' }, { p: 'showSet', l: 'Tag bonus-set achievements', t: 'checkbox' }, { p: 'mode', l: 'Which achievement', t: 'select', o: [['manual', 'Manual (Focus tab)'], ['next', 'Next locked'], ['last', 'Last unlocked']] }, { p: 'showBadge', l: 'Badge', t: 'checkbox' }, { p: 'showPoints', l: 'Points', t: 'checkbox' }, { p: 'showDescription', l: 'Description', t: 'checkbox' }, { p: 'badgeSize', l: 'Badge size', t: 'range', min: 32, max: 256 }],
+    hunt: [{ p: 'heading', l: 'Heading (empty = none)' }, { p: 'emptyText', l: 'When nothing is picked' },
+      { p: 'progress', l: 'Progress', t: 'select', o: [['count', 'Count (3/5)'], ['percent', 'Percent (60%)'], ['bar', 'Progress bar'], ['both', 'Count and bar'], ['none', 'None']] },
+      { p: 'progressPos', l: 'Progress sits', t: 'select', o: [['heading', 'At the top, by the heading'], ['bottom', 'At the bottom']], show: o => o.progress !== 'none' },
+      { p: 'barColor', l: 'Bar colour', t: 'color', show: o => o.progress === 'bar' || o.progress === 'both' }, { p: 'barBg', l: 'Bar track', t: 'color', show: o => o.progress === 'bar' || o.progress === 'both' },
+      { p: 'check', l: 'Tick box', t: 'select', o: [['box', 'Square box'], ['circle', 'Round'], ['none', 'No box']] },
+      { p: 'doneStyle', l: 'Unlocked ones are', t: 'select', o: [['strike', 'Struck through'], ['highlight', 'Highlighted'], ['fade', 'Faded'], ['check', 'Just ticked']] },
+      { p: 'doneColor', l: 'Tick / highlight colour', t: 'color' },
+      { p: 'doneOrder', l: 'Unlocked ones move', t: 'select', o: [['keep', 'Nowhere (stay in your order)'], ['bottom', 'To the bottom'], ['top', 'To the top'], ['hide', 'Away (hidden after the tick)']] },
+      { p: 'showBadge', l: 'Badge', t: 'checkbox' }, { p: 'grayscaleTodo', l: 'Grey out badges still to get', t: 'checkbox', show: o => o.showBadge !== false },
+      { p: 'showPoints', l: 'Points', t: 'checkbox' }, { p: 'showDescription', l: 'Description', t: 'checkbox' }, { p: 'showSet', l: 'Tag bonus-set achievements', t: 'checkbox' }, { p: 'numbered', l: 'Number the list', t: 'checkbox' },
+      { p: 'badgeSize', l: 'Badge size', t: 'range', min: 20, max: 128 }, { p: 'rowGap', l: 'Space between rows', t: 'range', min: 0, max: 40 },
+      { p: 'autoScroll', l: 'Auto-scroll when it overflows', t: 'checkbox' }, { p: 'scrollSec', l: 'Scroll time (s)', t: 'range', min: 5, max: 120, show: o => o.autoScroll }],
+    goal: [{ p: 'heading', l: 'Heading above (empty = none)' }, { p: 'showLabel', l: 'Show the goal’s name', t: 'checkbox' }, { p: 'emptyText', l: 'When no goal is set' },
+      { p: 'showNumbers', l: 'Numbers (4 / 10 achievements)', t: 'checkbox' }, { p: 'showPercent', l: 'Percent', t: 'checkbox' },
+      { p: 'numbersPos', l: 'Numbers sit', t: 'select', o: [['right', 'Top right'], ['inside', 'Inside the bar'], ['below', 'Under the bar']] },
+      { p: 'barStyle', l: 'Bar style', t: 'select', o: [['rounded', 'Rounded'], ['square', 'Square'], ['glow', 'Neon glow'], ['segments', 'Segments (10 blocks)'], ['striped', 'Moving stripes'], ['pixel', 'Pixel (8-bit)'], ['outline', 'Outlined']] },
+      { p: 'barHeight', l: 'Bar thickness', t: 'range', min: 6, max: 90 }, { p: 'barColor', l: 'Bar colour', t: 'color' }, { p: 'barColor2', l: 'Bar colour 2 (gradient end)', t: 'color' },
+      { p: 'barBg', l: 'Bar track', t: 'color' }, { p: 'barShine', l: 'Shine sweeping across the bar', t: 'checkbox' }],
     recent: [{ p: 'heading', l: 'Heading (empty = none)' }, { p: 'showSet', l: 'Tag bonus-set achievements', t: 'checkbox' }, { p: 'max', l: 'Max items', t: 'range', min: 1, max: 30 }, { p: 'showDescription', l: 'Description', t: 'checkbox' }, { p: 'showDate', l: 'Time ago', t: 'checkbox' }, { p: 'autoScroll', l: 'Auto-scroll when it overflows', t: 'checkbox' }, { p: 'scrollSec', l: 'Scroll time (s)', t: 'range', min: 5, max: 120 }, { p: 'badgeSize', l: 'Badge size', t: 'range', min: 24, max: 128 }],
     list: [{ p: 'showTitle', l: 'Show game name', t: 'checkbox' }, { p: 'showCount', l: 'Show unlocked count', t: 'checkbox' }, { p: 'sets', l: 'Sets', t: 'select', o: [['grouped', 'All sets, grouped by set'], ['all', 'All sets, one grid'], ['core', 'Core set only'], ['subsets', 'Bonus sets only']] }, { p: 'sort', l: 'Order', t: 'select', o: [['display', 'Game order'], ['earned-first', 'Unlocked first'], ['unearned-first', 'Locked first'], ['points', 'Most points']] }, { p: 'showLocked', l: 'Show locked', t: 'checkbox' }, { p: 'grayscaleLocked', l: 'Grey out locked', t: 'checkbox' }, { p: 'unlockedBorder', l: 'Border on unlocked badges', t: 'select', o: [['ra', 'Gold for hardcore, silver for softcore'], ['all', 'Every unlocked badge (hardcore colour)'], ['hardcore', 'Hardcore unlocks only'], ['none', 'No border']] },
       { p: 'ubHardcore', l: 'Hardcore border colour', t: 'color' }, { p: 'ubSoftcore', l: 'Softcore border colour', t: 'color' },
@@ -1178,6 +1213,7 @@
         b.appendChild(pv);
         form.appendChild(ua);
       }
+      if (id === 'hunt' || id === 'goal') huntGoalForm(id, o, form, ch);
       if (window.SwitchFX) {
         // This overlay's game switch: follows the All overlays page unless set here.
         const G = switchGlobal(), sw = document.createElement('details'); sw.className = 'section'; sw.open = true;
@@ -1221,6 +1257,34 @@
     if (iframe.dataset.src !== url) { iframe.src = url; iframe.dataset.src = url; }
     requestAnimationFrame(sizeFrame);
   }
+  // ---- Achievement hunt / session goal: animations, celebration and preview buttons
+  function huntGoalForm(id, o, form, ch) {
+    const sec = (title, sub) => { const d = document.createElement('details'); d.className = 'section'; d.open = true; d.innerHTML = `<summary>${title} <span class="sub">${sub}</span></summary><div class="body"></div>`; form.appendChild(d); return $('.body', d); };
+    const FXL = window.ListFX ? ListFX.EFFECTS : [['none', 'None']], MOT = window.ListFX ? ListFX.MOTIONS : [['none', 'None']];
+    const btn = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'sm ' + (cls || ''); b.textContent = label; b.onclick = async e => { e.preventDefault(); await api('/api/config', { overlays: config.overlays }).catch(() => {}); fn(); }; return b; };
+    const go = (label, tab) => { const a = document.createElement('a'); a.href = '#'; a.textContent = label; a.onclick = e => { e.preventDefault(); $(`#tabs [data-tab=${tab}]`).click(); }; return a; };
+    if (id === 'hunt') {
+      const b = sec('✅ Tick-off animation', 'what happens the moment you unlock one');
+      [{ p: 'tickMotion', l: 'Badge motion', t: 'select', o: MOT }, { p: 'tickEffect', l: 'Effect', t: 'select', o: FXL }, { p: 'tickText', l: 'Floating text ({points} {title}, empty = none)' },
+       { p: 'tickSound', l: 'Sound', t: 'select', o: D.SYNTH_OPTIONS }, { p: 'tickVolume', l: 'Volume', t: 'range', min: 0, max: 1, step: 0.05 }, { p: 'highlightSec', l: 'Highlight the row for (s)', t: 'range', min: 1, max: 60 },
+       { p: 'completeText', l: 'When every one is ticked (empty = nothing)', full: true }, { p: 'completeFx', l: 'Hunt complete effect', t: 'select', o: FXL }, { p: 'completeSound', l: 'Hunt complete sound', t: 'select', o: D.SYNTH_OPTIONS }]
+        .forEach(f => b.appendChild(field(o, f, ch)));
+      const row = document.createElement('div'); row.className = 'full sw-btns';
+      row.append(btn('▶ Preview a tick', 'primary', () => api('/api/hunt', { action: 'test' }).catch(er => toast(er.message))));
+      const h = document.createElement('p'); h.className = 'hint full'; h.append('Pick the achievements to hunt on the '); h.append(go('Focus tab', 'focus')); h.append('. Each game keeps its own list.');
+      b.append(row, h);
+    } else {
+      const b = sec('🎉 Celebration', 'when the goal is reached');
+      [{ p: 'reachedText', l: 'Text once reached (empty = none)', full: true }, { p: 'reachedColor', l: 'Reached colour', t: 'color' }, { p: 'keepGlow', l: 'Keep glowing after it’s reached', t: 'checkbox' },
+       { p: 'celebrateFx', l: 'Effect', t: 'select', o: FXL }, { p: 'celebrateFx2', l: 'Second effect', t: 'select', o: FXL },
+       { p: 'celebrateSound', l: 'Sound', t: 'select', o: D.SYNTH_OPTIONS }, { p: 'celebrateVolume', l: 'Volume', t: 'range', min: 0, max: 1, step: 0.05 }, { p: 'celebrateSec', l: 'Celebrate for (s)', t: 'range', min: 2, max: 30 }]
+        .forEach(f => b.appendChild(field(o, f, ch)));
+      const row = document.createElement('div'); row.className = 'full sw-btns';
+      row.append(btn('▶ Preview the celebration', 'primary', () => api('/api/goal', { action: 'test' }).catch(er => toast(er.message))));
+      const h = document.createElement('p'); h.className = 'hint full'; h.append('Set the goal itself on the '); h.append(go(GOAL_TAB === 'extras' ? 'Extras tab' : 'Focus tab', GOAL_TAB)); h.append('.');
+      b.append(row, h);
+    }
+  }
   // One row per bonus set of the game being tracked: show/hide and rename. Saved by set id, so it is remembered per game.
   function setsTable(o) {
     o.setLabels = o.setLabels || {};
@@ -1242,21 +1306,109 @@
   $('#btn-copy-url').onclick = () => { navigator.clipboard.writeText($('#ov-url').textContent); toast('Copied'); };
 
   // ============================================================ focus tab
+  let focusPick = 'focus'; try { focusPick = localStorage.getItem('cheevo-focus-pick') || 'focus'; } catch (e) { /* private mode */ }
+  $('#focus-pick').value = focusPick;
+  $('#focus-pick').onchange = e => { focusPick = e.target.value; try { localStorage.setItem('cheevo-focus-pick', focusPick); } catch (er) { /* ignore */ } renderFocus(); };
   function renderFocus() {
     $('#focus-mode').value = config.overlays.focus.mode;
+    renderHunt(); renderGoalStatus();
     const g = state.game, grid = $('#focus-grid');
+    grid.classList.toggle('pick-hunt', focusPick === 'hunt');
     if (!g) { grid.innerHTML = '<p class="hint">Start tracking a game first.</p>'; return; }
-    const fid = state.focus && state.focus.id;
+    const fid = state.focus && state.focus.id, hunted = new Set(((state.hunt || {}).items || []).map(a => a.id));
     const sets = g.setSummaries && g.setSummaries.length ? g.setSummaries : [{ id: 0, isCore: true, title: 'Core', totals: g.totals }];
-    const item = a => `<button class="fitem ${a.id === fid ? 'sel' : ''}" data-id="${a.id}"><img src="${esc(a.badge)}" class="${a.earned ? '' : 'locked'}"><div><div class="t">${esc(a.title)} · ${a.points}</div><div class="d">${esc(a.description)}</div></div></button>`;
+    const item = a => `<button class="fitem ${a.id === fid ? 'sel' : ''}${hunted.has(a.id) ? ' hunted' : ''}" data-id="${a.id}" title="${focusPick === 'hunt' ? (hunted.has(a.id) ? 'Remove from the hunt' : 'Add to the hunt') : 'Make this the Focus achievement'}"><img src="${esc(a.badge)}" class="${a.earned ? '' : 'locked'}"><div><div class="t">${esc(a.title)} · ${a.points}</div><div class="d">${esc(a.description)}</div></div>${hunted.has(a.id) ? '<span class="hunt-tag" title="In the hunt">🎯</span>' : ''}</button>`;
     grid.innerHTML = sets.map(x => {
       const list = g.achievements.filter(a => x.isCore ? !(a.setType && a.setType !== 'core') : a.setId === x.id).sort((a, b) => a.displayOrder - b.displayOrder);
       return (sets.length > 1 ? `<h3 style="grid-column:1/-1;margin:10px 0 0">${esc(x.title)} · ${x.totals.earned}/${x.totals.count}</h3>` : '') + list.map(item).join('');
     }).join('');
     $$('.fitem', grid).forEach(b => b.onclick = async () => {
+      if (focusPick === 'hunt') { await api('/api/hunt', { action: 'toggle', id: +b.dataset.id }).catch(er => toast(er.message)); return; }
       if (config.overlays.focus.mode !== 'manual') { config.overlays.focus.mode = 'manual'; edited('overlays'); }
       await api('/api/focus', { id: +b.dataset.id });
     });
+  }
+
+  // ---- 🎯 Achievement hunt: the picked achievements (per game), their order, and what the bot says about them
+  const GOAL_TAB = document.getElementById('tab-extras') ? 'extras' : 'focus'; // the tracker edition has no Extras tab
+  let huntBuilt = false, huntSaveT = null, H = null;
+  function renderHunt() {
+    const card = $('#hunt-card'); if (!card) return;
+    if (!huntBuilt) {
+      huntBuilt = true; H = clone(config.hunt || {});
+      card.innerHTML = `<h2>🎯 Achievement hunt <span class="hint" id="hunt-game"></span></h2>
+        <p class="hint">Pick a few achievements to go for this stream: set <b>Clicking a badge</b> below to 🎯, then click them. They show as a checklist on <code>${esc(location.origin)}/overlay/hunt</code> and tick off live as you unlock them. Each game keeps its own list.</p>
+        <div id="hunt-list" class="hunt-list"></div><div class="row wrap" id="hunt-btns"></div>`;
+      const b = (label, cls, fn) => { const x = document.createElement('button'); x.className = 'sm ' + (cls || ''); x.textContent = label; x.onclick = async e => { e.preventDefault(); try { await fn(); } catch (er) { toast(er.message); } }; return x; };
+      $('#hunt-btns').append(
+        b('🎯 Pick achievements', 'primary', () => { focusPick = 'hunt'; $('#focus-pick').value = 'hunt'; try { localStorage.setItem('cheevo-focus-pick', 'hunt'); } catch (e) { /* */ } renderFocus(); $('#focus-grid').scrollIntoView({ behavior: 'smooth', block: 'start' }); }),
+        b('▶ Preview a tick', '', () => api('/api/hunt', { action: 'test' })),
+        b('🗑 Clear the list', 'danger', async () => { if (!((state.hunt || {}).total)) return; if (await ask('Clear the hunt list for this game?')) await api('/api/hunt', { action: 'clear' }); }),
+        b('Copy overlay URL', '', async () => { await navigator.clipboard.writeText(location.origin + '/overlay/hunt'); toast('Copied'); }),
+        b('🎨 Style it', '', () => { selOverlay = 'hunt'; $('#tabs [data-tab=overlays]').click(); }));
+      if (config.bot) { // chat parts: main app only
+        $('#hunt-btns').append(b('💬 Post the hunt to chat', '', async () => { const r = await api('/api/hunt', { action: 'chat' }); toast('Posted: ' + r.text); }));
+        const save = () => { lastEdit = Date.now(); clearTimeout(huntSaveT); huntSaveT = setTimeout(() => api('/api/config', { hunt: H }).catch(er => toast(er.message)), 400); };
+        const d = document.createElement('details'); d.className = 'section';
+        d.innerHTML = '<summary>💬 Chat <span class="sub">recap at the end of the stream, ticks and the !hunt command</span></summary><div class="body"></div>';
+        const body = $('.body', d), tk = '{huntDone} {huntTotal} {huntGot} {huntLeft} {huntPercent} {game}';
+        [{ p: 'recapOnEnd', l: '📴 Post the hunt recap when the session ends (stream ends / End session)', t: 'checkbox', full: true },
+         { p: 'endMessage', l: 'Recap message — ' + tk, t: 'textarea', full: true },
+         { p: 'tickChat', l: '🎯 Post when a hunted achievement unlocks', t: 'checkbox', full: true }, { p: 'tickMessage', l: 'Message — {title} {points} ' + tk, full: true },
+         { p: 'doneChat', l: '🏆 Post when the whole hunt is done', t: 'checkbox', full: true }, { p: 'doneMessage', l: 'Message — ' + tk, full: true }].forEach(f => body.appendChild(field(H, f, save)));
+        const h = document.createElement('p'); h.className = 'hint full'; h.innerHTML = 'Viewers can type <b>!hunt</b> any time (rename or reword it on Chatbot → RetroAchievements). Messages go out only while the chatbot is on.';
+        body.appendChild(h); card.appendChild(d);
+      }
+      if (GOAL_TAB === 'focus') { const gc = document.createElement('div'); gc.className = 'card'; $('#focus-top').appendChild(gc); goalCard(gc); }
+    }
+    const h = state.hunt || { items: [] }, list = $('#hunt-list');
+    $('#hunt-game').textContent = state.game ? `— ${state.game.title} · ${h.done}/${h.total}` : '';
+    list.innerHTML = !state.game ? '<p class="hint">Start tracking a game first.</p>' : h.items.length ? h.items.map((a, i) => `<div class="hunt-row${a.earned ? ' done' : ''}" data-id="${a.id}">
+        <span class="hunt-ck">${a.earned ? '✔' : ''}</span><img src="${esc(a.badge)}" class="${a.earned ? '' : 'locked'}"><div class="grow"><b>${esc(a.title)}</b> <span class="hint">${a.points} pts${a.unlockRate != null ? ' · ' + a.unlockRate + '%' : ''}</span><div class="hint">${esc(a.description)}</div></div>
+        <button class="mini" data-mv="-1" ${i ? '' : 'disabled'} title="Up">▲</button><button class="mini" data-mv="1" ${i < h.items.length - 1 ? '' : 'disabled'} title="Down">▼</button><button class="mini danger" data-rm title="Remove">✕</button></div>`).join('')
+      : '<p class="hint">Nothing picked yet — press <b>🎯 Pick achievements</b>, then click badges below.</p>';
+    $$('.hunt-row', list).forEach(r => {
+      const id = +r.dataset.id;
+      $$('[data-mv]', r).forEach(x => x.onclick = () => api('/api/hunt', { action: 'move', id, dir: +x.dataset.mv }).catch(er => toast(er.message)));
+      $('[data-rm]', r).onclick = () => api('/api/hunt', { action: 'remove', id }).catch(er => toast(er.message));
+    });
+  }
+
+  // ---- 🏁 Session goal (Extras tab in the full app, Focus tab in the tracker edition)
+  let goalEls = null;
+  function goalCard(card) {
+    const G = config.goal = config.goal || {};
+    let t = null; const save = () => { lastEdit = Date.now(); clearTimeout(t); t = setTimeout(() => api('/api/config', { goal: G }).then(() => renderGoalStatus()).catch(er => toast(er.message)), 400); };
+    card.innerHTML = `<h2>🏁 Session goal</h2><p class="hint">Set a goal for this stream — it counts from the start of the session. Show it with <code>${esc(location.origin)}/overlay/goal</code>; it celebrates when you get there.</p>`;
+    const sw = field(G, { p: 'enabled', l: 'Goal on', t: 'checkbox' }, () => { save(); draw(); }); card.appendChild(sw);
+    const grid = document.createElement('div'); grid.className = 'goal-grid'; card.appendChild(grid);
+    const status = document.createElement('div'); status.className = 'goal-status';
+    const draw = () => {
+      grid.innerHTML = '';
+      const fs = [{ p: 'type', l: 'Goal', t: 'select', o: [['achievements', '🏆 Number of achievements'], ['points', '⭐ Points'], ['retropoints', '💠 RetroPoints (true points)'], ['percent', '📈 Completion % of the game'], ['mastery', '👑 Master the game']] },
+        { p: 'target', l: G.type === 'percent' ? 'Reach (% complete)' : 'Target', t: 'number', min: 1, max: G.type === 'percent' ? 100 : 1000000, show: () => G.type !== 'mastery' },
+        { p: 'label', l: 'Name on the overlay', full: true }];
+      if (config.bot) fs.push({ p: 'chat', l: '💬 Post in chat when it’s reached', t: 'checkbox', full: true }, { p: 'message', l: 'Chat message — {label} {current} {target} {unit} {percent} {game}', full: true, show: () => G.chat !== false });
+      else fs.push({ p: 'gapHours', l: 'A new session starts after a break of (hours)', t: 'number', min: 1, max: 72 });
+      fs.forEach(f => { if (!f.show || f.show()) grid.appendChild(field(G, f, p => { save(); if (p === 'type' || p === 'chat') draw(); })); });
+      grid.appendChild(status);
+    };
+    draw();
+    const row = document.createElement('div'); row.className = 'row wrap';
+    const b = (label, cls, fn) => { const x = document.createElement('button'); x.className = 'sm ' + (cls || ''); x.textContent = label; x.onclick = async e => { e.preventDefault(); try { await fn(); } catch (er) { toast(er.message); } }; return x; };
+    row.append(b('▶ Preview the celebration', 'primary', () => api('/api/goal', { action: 'test' })),
+      b('↺ Start a new session (count from 0)', '', async () => { if (await ask('Start a new session? The goal counts from zero again.')) { await api('/api/goal', { action: 'new-session' }); toast('New session started'); } }),
+      b('Copy overlay URL', '', async () => { await navigator.clipboard.writeText(location.origin + '/overlay/goal'); toast('Copied'); }),
+      b('🎨 Style it', '', () => { selOverlay = 'goal'; $('#tabs [data-tab=overlays]').click(); }));
+    card.appendChild(row);
+    goalEls = { status }; renderGoalStatus();
+  }
+  function renderGoalStatus() {
+    if (!goalEls) return;
+    const g = state && state.goal;
+    goalEls.status.className = 'goal-status full';
+    goalEls.status.innerHTML = !g || !g.enabled ? '<span class="hint">The goal is off.</span>'
+      : `<div class="goal-line"><b>${esc(g.label || 'Goal')}</b><span>${g.unit === '%' ? Math.round(g.current) + '% / ' + g.target + '%' : g.current.toLocaleString() + ' / ' + g.target.toLocaleString() + ' ' + esc(g.unit)}${g.reached ? ' — reached! 🎉' : ''}</span></div><div class="bar goal-bar"><div style="width:${g.pct}%"></div></div>`;
   }
   $('#focus-mode').onchange = e => { config.overlays.focus.mode = e.target.value; edited('overlays'); };
 
@@ -1297,6 +1449,7 @@
     if (first) { first = false; fillSetup(); renderAlertsTab(); const t = location.hash.slice(1); if (t) { const b = $(`#tabs [data-tab="${t}"]`); if (b) b.click(); } }
     else { renderStyleList(); }
   });
+  es.addEventListener('goal', e => { if (state) { state.goal = JSON.parse(e.data); renderGoalStatus(); } });
   es.addEventListener('state', e => {
     state = JSON.parse(e.data); renderStatus(); renderNow(); if (config) renderFocus();
     const k = state.game ? state.game.id + ':' + (state.game.launchbox ? state.game.launchbox.id : '-') : '';
@@ -1346,4 +1499,6 @@
       return null;
     }
   }
+  // For the OBS cards on the Setup tab (obs-ui.js).
+  window.CheevoUI = { field, api, toast, esc, clone, get config() { return config; }, get state() { return state; } };
 })();

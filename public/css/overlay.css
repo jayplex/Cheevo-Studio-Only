@@ -128,3 +128,68 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .ov.tsh-strong .panel { text-shadow: 0 2px 0 #000, 0 3px 10px rgba(0,0,0,.8); }
 .ov.tsh-glow .panel { text-shadow: 0 0 10px var(--accent), 0 0 2px var(--accent); }
 .ov.tsh-retro .panel { text-shadow: .08em .08em 0 var(--accent); }
+
+/* ---- Achievement hunt (/overlay/hunt) ---- */
+.hu .scroller { flex: 1; min-height: 0; overflow: hidden; }
+.hu-head .hu-count, .hu-foot .hu-count { font-weight: 800; color: var(--accent); font-size: .85em; }
+.hu-bar { margin: .1em 0 .5em; } .hu-foot { margin-top: .5em; flex: none; } .hu-foot .hu-bar { margin: .3em 0 0; }
+.hu-item { display: flex; gap: 10px; align-items: center; padding: calc(var(--rowgap, 6px) / 2) 0; position: relative; transition: opacity .6s, background .6s; border-radius: 8px; }
+.hu-item + .hu-item { border-top: 1px solid rgba(255,255,255,.07); }
+.hu-item img { width: var(--bs); height: var(--bs); border-radius: 10%; flex: none; transition: filter .6s; }
+.hu-txt { min-width: 0; } .hu-item .t { font-weight: 700; } .hu-tt { position: relative; } .hu-item .d { font-size: .72em; opacity: .8; }
+.hu-num { opacity: .6; font-weight: 700; min-width: 1.4em; text-align: right; flex: none; }
+.ov.hu-gray .hu-item:not(.done) img { filter: grayscale(1) brightness(.75); }
+/* the check: an empty box / circle that gets a tick drawn in */
+.hu-check { flex: none; width: 1.15em; height: 1.15em; border: 2px solid currentColor; border-radius: 4px; display: grid; place-items: center; opacity: .75; box-sizing: border-box; transition: background .4s, border-color .4s; }
+.ov.ck-circle .hu-check { border-radius: 50%; }
+.hu-check svg { width: 100%; height: 100%; fill: none; stroke: #111; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; }
+.hu-item.done .hu-check { background: var(--done); border-color: var(--done); opacity: 1; }
+.hu-item.done .hu-check svg { stroke-dashoffset: 0; }
+.hu-item.done.just .hu-check svg { animation: hu-draw .55s .15s ease-out both; }
+.hu-item.done.just .hu-check { animation: hu-pop .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes hu-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes hu-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.35); } 100% { transform: scale(1); } }
+/* how a done row looks */
+.ov.hx-strike .hu-item.done .hu-tt::after { content: ''; position: absolute; left: -.1em; right: -.1em; top: 55%; height: .12em; background: var(--done); border-radius: 2px; transform-origin: left; }
+.ov.hx-strike .hu-item.done.just .hu-tt::after { animation: hu-strike .6s .35s ease-out both; }
+@keyframes hu-strike { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ov.hx-strike .hu-item.done { opacity: .72; }
+.ov.hx-highlight .hu-item.done { background: color-mix(in srgb, var(--done) 22%, transparent); box-shadow: inset 3px 0 0 var(--done); padding-left: 8px; padding-right: 8px; }
+.ov.hx-highlight .hu-item.done .t { color: var(--done); }
+.ov.hx-fade .hu-item.done { opacity: .4; }
+.hu-item.just { animation: hu-flash 2.5s ease-out; }
+@keyframes hu-flash { 0%, 30% { background: color-mix(in srgb, var(--done) 35%, transparent); } 100% { background: transparent; } }
+.ov.hx-highlight .hu-item.just { animation: none; }
+.hu-complete { margin-top: .6em; padding: .4em .6em; text-align: center; font-weight: 800; color: var(--done); border: 2px solid var(--done); border-radius: 10px; animation: hu-pop .6s cubic-bezier(.2,1.6,.4,1); }
+.ov.ta-center .hu-item { justify-content: center; } .ov.ta-right .hu-item { justify-content: flex-end; }
+.ov.pic-right .hu-item { flex-direction: row-reverse; justify-content: flex-end; } .ov.pic-right.ta-right .hu-item { justify-content: flex-start; }
+.ov.pic-top .hu-item { flex-wrap: wrap; } .ov.pic-top .hu-txt { flex-basis: 100%; }
+.ov.ta-justify .hu-txt { flex: 1; }
+
+/* ---- Session goal (/overlay/goal) ---- */
+.go { justify-content: center; gap: .35em; }
+.go-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
+.go-label { font-weight: 800; } .go-num { font-weight: 700; color: var(--accent); font-size: .85em; white-space: nowrap; }
+.ov.ta-center .go-top { justify-content: center; } .ov.ta-right .go-top { justify-content: flex-end; }
+.go-bar { position: relative; height: var(--go-h, 26px); background: var(--go-bg); border-radius: 999px; overflow: hidden; flex: none; }
+.go-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--go-c1), var(--go-c2)); transition: width 1.4s cubic-bezier(.3,.9,.3,1); position: relative; overflow: hidden; }
+.ov.go-shine .go-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%); transform: translateX(-100%); animation: go-shine 3.2s ease-in-out infinite; }
+@keyframes go-shine { 60%, 100% { transform: translateX(100%); } }
+.go-wrap { position: relative; flex: none; }
+.go-in { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: calc(var(--go-h, 26px) * .55); text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.go-below { margin-top: .1em; } .ov.ta-center .go-below { text-align: center; } .ov.ta-right .go-below { text-align: right; }
+.go-done { font-weight: 800; color: var(--go-reach); text-align: center; }
+.ov.bs-square .go-bar { border-radius: 2px; }
+.ov.bs-glow .go-fill { box-shadow: 0 0 14px var(--go-c1), 0 0 4px var(--go-c2); } .ov.bs-glow .go-bar { overflow: visible; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
+.ov.bs-segments .go-bar { -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 4px), transparent calc(10% - 4px) 10%); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 4px), transparent calc(10% - 4px) 10%); border-radius: 4px; }
+.ov.bs-striped .go-fill { background: repeating-linear-gradient(-45deg, rgba(255,255,255,.22) 0 10px, transparent 10px 20px), linear-gradient(90deg, var(--go-c1), var(--go-c2)); background-size: 28px 28px, 100% 100%; animation: go-stripes 1s linear infinite; }
+@keyframes go-stripes { to { background-position: 28px 0, 0 0; } }
+.ov.bs-pixel .go-bar { border-radius: 0; box-shadow: 0 0 0 3px var(--color), 0 0 0 6px #000; margin: 6px; image-rendering: pixelated; }
+.ov.bs-pixel .go-fill { border-radius: 0; background: repeating-linear-gradient(90deg, var(--go-c1) 0 12px, var(--go-c2) 12px 16px); transition-timing-function: steps(12); }
+.ov.bs-outline .go-bar { background: transparent; box-shadow: inset 0 0 0 2px var(--go-c1); padding: 3px; box-sizing: border-box; } .ov.bs-outline .go-fill { min-width: 0; }
+.go.reached .go-fill { background: linear-gradient(90deg, var(--go-reach), var(--go-c2)); }
+.ov.go-keep .go.reached .go-bar { box-shadow: 0 0 16px var(--go-reach); overflow: visible; }
+.ov.celebrate .go { animation: go-party .6s ease-in-out 3; }
+.ov.celebrate .go-bar { box-shadow: 0 0 22px 4px var(--go-reach), 0 0 50px 8px var(--go-reach); overflow: visible; }
+.ov.celebrate .go-done { animation: hu-pop .7s cubic-bezier(.2,1.6,.4,1); }
+@keyframes go-party { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }

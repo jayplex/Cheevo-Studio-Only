@@ -56,6 +56,9 @@ function loadConfig() {
     }) : null;
     Defaults.merge(cfg, saved);
     if (styles) cfg.alerts.styles = styles;
+    addNewPresets(cfg, saved);
+    // Overlays added in an update start from your ⚙ All overlays look, not the plain defaults.
+    if (saved.overlayAll && saved.overlays) for (const k of Object.keys(cfg.overlays)) if (!saved.overlays[k]) for (const p of Object.keys(Defaults.commonOverlay)) if (saved.overlayAll[p] !== undefined && !['background', 'transparent'].includes(p)) cfg.overlays[k][p] = JSON.parse(JSON.stringify(saved.overlayAll[p]));
     // A config.json copied from the full Cheevo Studio: drop the settings (and sign-ins) of features this edition doesn't have.
     for (const k of ['twitch', 'chat', 'bot', 'extras']) delete cfg[k];
     const known = Defaults.overlayDefaults();
@@ -64,6 +67,24 @@ function loadConfig() {
     if (e.code !== 'ENOENT') console.error('config.json unreadable, using defaults:', e.message);
   }
   return cfg;
+}
+// Built-in alert styles that arrive with an update are added to saved style lists once — never over a style you
+// already have for the same job, and never again after you delete it.
+function addNewPresets(cfg, saved) {
+  const done = saved.alerts && Array.isArray(saved.alerts.presetsAdded) ? saved.alerts.presetsAdded : [];
+  const styles = cfg.alerts.styles; cfg.alerts.presetsAdded = done.slice();
+  if (!saved.alerts || !Array.isArray(saved.alerts.styles)) { cfg.alerts.presetsAdded = Defaults.config().alerts.presetsAdded; return; } // fresh install: presets already in
+  if (!done.includes('legendary')) {
+    cfg.alerts.presetsAdded.push('legendary');
+    const has = styles.some(s => s.id === 'legendary' || (s.match && s.match.kind === 'achievement' && +s.match.maxUnlockRate > 0 && +s.match.maxUnlockRate <= 1));
+    if (!has) {
+      // Rarest first: before the first style that already looks at rarity, else at the top of the unlock styles.
+      let at = styles.findIndex(s => s.match && s.match.kind === 'achievement' && +s.match.maxUnlockRate > 0);
+      if (at < 0) at = styles.findIndex(s => s.match && s.match.kind === 'achievement');
+      styles.splice(Math.max(0, at), 0, Defaults.legendaryStyle());
+      console.log('  Alerts: added the new 💎 Legendary ultra-rare alert style (≤ 1% of players)');
+    }
+  }
 }
 let config = loadConfig();
 let saveTimer = null;
@@ -80,6 +101,7 @@ function publicConfig() {
   c.hasKey = !!config.apiKey;
   c.apiKey = config.apiKey ? '••••••••' + config.apiKey.slice(-4) : '';
   if (c.updates) { c.updates.hasToken = !!c.updates.token; c.updates.token = c.updates.token ? '••••••••' + String(c.updates.token).slice(-4) : ''; } // the GitHub token never leaves the server
+  if (c.obs) { c.obs.hasPassword = !!c.obs.password; c.obs.password = c.obs.password ? '••••••••' : ''; } // the OBS WebSocket password stays on this computer
   return c;
 }
 
@@ -487,8 +509,74 @@ function setStatus(patch) { Object.assign(state.status, patch); broadcast('statu
 
 function snapshot() {
   const game = state.game ? Object.assign({}, state.game, { totals: totals(state.game), allTotals: totals(state.game, state.game.achievements), setSummaries: setSummaries(state.game), beaten: isBeaten(state.game), mastered: isMastered(state.game) }) : null;
-  return { status: state.status, user: state.user, game, recent: state.recent, focus: focusAchievement(), lastAlerts: state.lastAlerts };
+  return { status: state.status, user: state.user, game, recent: state.recent, focus: focusAchievement(), lastAlerts: state.lastAlerts, hunt: huntState(), goal: goalState() };
 }
+
+// ---------------------------------------------------------------- achievement hunt
+// A list of achievements picked on the Focus tab, kept per game (config.huntLists[gameId] = [ids, in order]).
+function huntIds(gameId) { const L = config.huntLists || {}; return Array.isArray(L[gameId]) ? L[gameId] : []; }
+function huntState(gameId) {
+  const g = state.game; if (!g) return { gameId: 0, game: '', items: [], done: 0, total: 0 };
+  gameId = gameId || g.id;
+  const items = huntIds(gameId).map(id => g.achievements.find(a => a.id === id)).filter(Boolean)
+    .map(a => ({ id: a.id, title: a.title, description: a.description, points: a.points, trueRatio: a.trueRatio, badge: a.badge, set: a.set, setType: a.setType, unlockRate: a.unlockRate, earned: a.earned || null }));
+  return { gameId, game: g.title, items, done: items.filter(a => a.earned).length, total: items.length };
+}
+function setHunt(gameId, ids) {
+  config.huntLists = config.huntLists || {};
+  const clean = [...new Set(ids.map(Number).filter(Boolean))];
+  if (clean.length) config.huntLists[gameId] = clean; else delete config.huntLists[gameId];
+  saveConfig(); broadcastConfig(); broadcastState();
+}
+
+// ---------------------------------------------------------------- session (for the goal)
+// What you unlocked since the session started. A new one starts after a long break (goal.gapHours) or with the button.
+const SESSION_FILE = path.join(ROOT, '.session.json');
+const session = {
+  s: null,
+  fresh() { return { id: Date.now().toString(36), startedAt: Date.now(), lastAt: Date.now(), unlocks: [], goalHit: null }; },
+  load() { try { this.s = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')).session; } catch (e) { /* none yet */ } if (!this.s || !Array.isArray(this.s.unlocks)) this.s = this.fresh(); },
+  save() { clearTimeout(this.t); this.t = setTimeout(() => { try { fs.writeFileSync(SESSION_FILE + '.tmp', JSON.stringify({ session: this.s })); fs.renameSync(SESSION_FILE + '.tmp', SESSION_FILE); } catch (e) { /* retried next time */ } }, 500); },
+  ensure() { const gap = Math.max(1, +((config.goal || {}).gapHours) || 4) * 3600000; if (this.s.unlocks.length && Date.now() - this.s.lastAt > gap) this.newSession(); },
+  newSession() { this.s = this.fresh(); this.save(); },
+  add(alerts) {
+    this.ensure();
+    for (const al of alerts) if (al.kind === 'achievement' && al.achievement) { const a = al.achievement; this.s.unlocks.push({ id: a.id, points: +a.points || 0, trueRatio: +a.trueRatio || 0, at: Date.now() }); }
+    this.s.lastAt = Date.now(); this.save();
+  },
+  summary() { const u = this.s.unlocks; return { id: this.s.id, startedAt: this.s.startedAt, count: u.length, points: u.reduce((t, x) => t + x.points, 0), retroPoints: u.reduce((t, x) => t + x.trueRatio, 0) }; }
+};
+session.load();
+
+// ---------------------------------------------------------------- session goal
+// Progress towards the goal set on the Focus tab, counted from the start of the session (or the game's completion).
+const GOAL_UNITS = { achievements: 'achievements', points: 'points', retropoints: 'RetroPoints', percent: '%', mastery: '%' };
+function goalState() {
+  const G = config.goal || {}; if (!G.enabled) return { enabled: false };
+  const s = session.summary(), g = state.game, t = g ? totals(g) : null, type = GOAL_UNITS[G.type] ? G.type : 'achievements';
+  let current = 0, target = Math.max(1, +G.target || 1);
+  if (type === 'achievements') current = s.count;
+  else if (type === 'points') current = s.points;
+  else if (type === 'retropoints') current = s.retroPoints;
+  else { current = t ? t.percent : 0; target = type === 'mastery' ? 100 : Math.min(100, target); }
+  const reached = type === 'mastery' ? !!(g && isMastered(g)) : current >= target;
+  return { enabled: true, type, label: G.label || '', current, target, unit: GOAL_UNITS[type], pct: Math.max(0, Math.min(100, Math.round(current / target * 1000) / 10)), reached, game: g ? g.title : '', sessionId: s.id };
+}
+const goalSig = st => st.type + ':' + st.target + (st.type === 'percent' || st.type === 'mastery' ? ':' + ((state.game && state.game.id) || 0) : '');
+// quiet: the goal was changed in the app (a goal that's already met isn't celebrated, just marked).
+function checkGoal(quiet) {
+  const st = goalState();
+  if (st.enabled && st.reached && session.s.goalHit !== goalSig(st)) {
+    session.s.goalHit = goalSig(st); session.save();
+    if (!quiet) {
+      broadcast('goal-reached', st);
+      console.log(`  Goal: reached “${st.label || 'the session goal'}” — ${st.current}/${st.target} ${st.unit}`);
+    }
+  }
+  broadcast('goal', st);
+  return st;
+}
+
 function focusAchievement() {
   const g = state.game; if (!g) return null;
   const mode = config.overlays.focus.mode;
@@ -507,7 +595,20 @@ function emitAlerts(alerts) {
   const items = alerts.map(a => Object.assign({ ctx }, a));
   state.lastAlerts = items;
   broadcast('alerts', { items });
+  try { session.add(alerts); checkGoal(false); } catch (e) { console.log('  Goal: ' + e.message); }
+  try { obsAlerts(alerts); } catch (e) { console.log('  OBS: ' + e.message); }
   writeLastAlertLabels(items);
+}
+// OBS (obs-websocket): scene autopilot on unlocks, BRB when idle, alert volume per scene — see obs.js.
+const { Obs } = require('./obs.js');
+const obs = new Obs({ getConfig: () => config, saved: () => { saveConfig(); broadcastConfig(); }, emit: s => broadcast('obs', s), onVolume: v => broadcast('scene-volume', v), log: m => console.log(m) });
+obs.start();
+// Real unlocks drive the scene autopilot (the rule first, so a BRB screen goes straight to it) and reset the idle clock.
+function obsAlerts(alerts) {
+  const big = alerts.find(a => a.kind === 'mastery') || alerts.find(a => a.kind === 'beaten'), a = alerts.filter(x => x.achievement).pop();
+  obs.fire(alerts.map(x => x.kind === 'achievement' ? { event: 'achievement', rate: x.achievement && x.achievement.unlockRate } : { event: x.kind }),
+    big ? (big.kind === 'mastery' ? 'Mastery' : 'Beaten') + (state.game ? ' — ' + state.game.title : '') : a ? 'Unlocked “' + a.achievement.title + '”' : 'Unlock');
+  obs.activity('An achievement unlocked');
 }
 function alertContext() {
   const g = state.game, t = g ? totals(g) : null;
@@ -710,6 +811,7 @@ function addClient(c, req) {
   c.send('update', JSON.stringify(updater.status));
   c.send('config', JSON.stringify(publicConfig()));
   c.send('state', JSON.stringify(snapshot()));
+  c.send('scene-volume', JSON.stringify(obs.volume()));
   clients.add(c);
   req.on('close', () => { clients.delete(c); });
 }
@@ -768,6 +870,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/')) {
       if (req.method === 'GET' && p === '/api/config') return sendJson(res, 200, publicConfig());
       if (req.method === 'GET' && p === '/api/state') return sendJson(res, 200, snapshot());
+      if (req.method === 'GET' && p === '/api/obs') return sendJson(res, 200, obs.status());
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
       if (req.method === 'GET' && p === '/api/ffmpeg') return sendJson(res, 200, await FF.status());
@@ -798,12 +901,16 @@ const server = http.createServer(async (req, res) => {
         delete body.pollSeconds; delete body.pollUnlock; // fixed at 30 s
         if (body.updates) { delete body.updates.hasToken; if (typeof body.updates.token === 'string') { if (body.updates.token.startsWith('••')) delete body.updates.token; else body.updates.token = body.updates.token.trim(); } }
         const styles = body.alerts && Array.isArray(body.alerts.styles) ? body.alerts.styles.map(s => Defaults.makeStyle(s)) : null;
+        delete body.huntLists; // changed only through /api/hunt
+        if (body.obs) { delete body.obs.hasPassword; if (typeof body.obs.password === 'string' && body.obs.password.startsWith('••')) delete body.obs.password; }
         Defaults.merge(config, body);
         if (styles) config.alerts.styles = styles;
         if (body.hardcoreOnly !== undefined && state.game) { applyEarned(state.game); }
         saveConfig(); broadcastConfig();
         if (body.overlays || body.focusId !== undefined || body.hardcoreOnly !== undefined) { broadcastState(); writeLabels(); }
+        if (body.goal) checkGoal(true);
         if ((credsChanged || body.trackSubsets !== undefined) && state.status.running) tracker.start();
+        if (body.obs) obs.configChanged();
         return sendJson(res, 200, publicConfig());
       }
       if (p === '/api/media/delete') {
@@ -830,10 +937,37 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/start') { tracker.start(); return sendJson(res, 200, state.status); }
       if (p === '/api/stop') { tracker.stop(); return sendJson(res, 200, state.status); }
+      if (p.startsWith('/api/obs/')) { // OBS cards: connect, test settings, try a rule, “back now”
+        try {
+          if (p === '/api/obs/connect') { obs.restart(); return sendJson(res, 200, obs.status()); }
+          if (p === '/api/obs/test') { const C = config.obs; const pw = typeof body.password === 'string' && !body.password.startsWith('••') ? body.password : C.password; return sendJson(res, 200, await obs.test({ host: body.host || C.host, port: +body.port || C.port, password: pw })); }
+          if (p === '/api/obs/fire') { await obs.fireRule(String(body.id)); return sendJson(res, 200, obs.status()); }
+          if (p === '/api/obs/back') { await obs.back(); return sendJson(res, 200, obs.status()); }
+        } catch (e) { return sendJson(res, 400, { error: e.message }); }
+        return sendJson(res, 404, { error: 'Unknown OBS action' });
+      }
       if (p === '/api/test-alert') { testAlert(body.kind || 'achievement', body); return sendJson(res, 200, { ok: true }); }
       if (p === '/api/switch-test') { broadcast('switch-test', { anim: body.anim || '', only: body.only || '' }); return sendJson(res, 200, { ok: true }); }
       if (p === '/api/list-test') { broadcast('list-test', {}); return sendJson(res, 200, { ok: true }); }
       if (p === '/api/replay') { if (state.lastAlerts.length) broadcast('alerts', { items: state.lastAlerts, test: true }); return sendJson(res, 200, { ok: state.lastAlerts.length > 0 }); }
+      if (p === '/api/hunt') { // the achievement hunt list of a game: add / remove / toggle / move / clear / set
+        const gid = Number(body.gameId) || (state.game && state.game.id); if (!gid) return sendJson(res, 400, { error: 'Start tracking a game first.' });
+        let ids = huntIds(gid).slice(); const id = Number(body.id);
+        if (body.action === 'add' && !ids.includes(id)) ids.push(id);
+        else if (body.action === 'remove') ids = ids.filter(x => x !== id);
+        else if (body.action === 'toggle') ids = ids.includes(id) ? ids.filter(x => x !== id) : ids.concat(id);
+        else if (body.action === 'move') { const i = ids.indexOf(id), j = i + (+body.dir || 0); if (i >= 0 && j >= 0 && j < ids.length) [ids[i], ids[j]] = [ids[j], ids[i]]; }
+        else if (body.action === 'clear') ids = [];
+        else if (body.action === 'set' && Array.isArray(body.ids)) ids = body.ids;
+        else if (body.action === 'test') { broadcast('hunt-test', { id: id || 0 }); return sendJson(res, 200, { ok: true }); }
+        setHunt(gid, ids);
+        return sendJson(res, 200, { hunt: huntState(gid) });
+      }
+      if (p === '/api/goal') {
+        if (body.action === 'test') { const st = goalState(); broadcast('goal-test', Object.assign({}, st, { enabled: true })); return sendJson(res, 200, { ok: true }); }
+        if (body.action === 'new-session') { session.newSession(); broadcastState(); }
+        return sendJson(res, 200, { goal: checkGoal(true) });
+      }
       if (p === '/api/focus') { config.focusId = Number(body.id) || 0; saveConfig(); broadcastConfig(); broadcastState(); writeLabels(); return sendJson(res, 200, { ok: true }); }
       if (p === '/api/launchbox/scan') {
         config.launchbox = config.launchbox || {};
@@ -962,6 +1096,6 @@ server.on('error', e => {
 lbScan();
 server.on('upgrade', (req, socket) => { try { wsAccept(req, socket); } catch (e) { socket.destroy(); } });
 server.listen(PORT, HOST, () => {
-  console.log(`\n  Cheevo Studio running → http://localhost:${PORT}\n  Overlays: http://localhost:${PORT}/overlay/<alerts|focus|recent|list|user|game|progress|presence|media>\n`);
+  console.log(`\n  Cheevo Studio running → http://localhost:${PORT}\n  Overlays: http://localhost:${PORT}/overlay/<alerts|focus|hunt|goal|recent|list|user|game|progress|presence|media>\n`);
   if (config.autoStart && config.username && config.apiKey) tracker.start();
 });

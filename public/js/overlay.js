@@ -32,6 +32,19 @@
       // Border on unlocked badges (RetroAchievements style: gold = hardcore, silver = softcore). Older settings without it get it on.
       const ub = o.unlockedBorder || 'ra'; el.classList.toggle('ub-on', ub !== 'none'); el.classList.toggle('ub-hconly', ub === 'hardcore'); el.classList.toggle('ub-one', ub === 'all'); el.classList.toggle('ub-glow', !!o.ubGlow);
       el.style.setProperty('--ub-hc', o.ubHardcore || '#e5b143'); el.style.setProperty('--ub-sc', o.ubSoftcore || '#b8c0cc'); el.style.setProperty('--ub-w', (+o.ubWidth || 3) + 'px'); }
+    if (type === 'hunt') {
+      for (const c of [...el.classList]) if (/^(hx|ck)-/.test(c)) el.classList.remove(c);
+      el.classList.add('hx-' + (o.doneStyle || 'strike'), 'ck-' + (o.check || 'box'));
+      el.classList.toggle('hu-gray', !!o.grayscaleTodo);
+      el.style.setProperty('--done', o.doneColor || '#5cff9d'); el.style.setProperty('--rowgap', (+o.rowGap >= 0 ? +o.rowGap : 6) + 'px');
+    }
+    if (type === 'goal') {
+      for (const c of [...el.classList]) if (/^bs-/.test(c)) el.classList.remove(c);
+      el.classList.add('bs-' + (o.barStyle || 'rounded')); el.classList.toggle('go-shine', o.barShine !== false); el.classList.toggle('go-keep', o.keepGlow !== false);
+      el.style.setProperty('--go-h', (+o.barHeight || 26) + 'px'); el.style.setProperty('--go-c1', o.barColor || o.accent || '#5cff9d');
+      el.style.setProperty('--go-c2', o.barColor2 || o.barColor || o.accent || '#5cff9d'); el.style.setProperty('--go-bg', o.barBg || 'rgba(255,255,255,.12)');
+      el.style.setProperty('--go-reach', o.reachedColor || '#ffd84f');
+    }
     AlertEngine.loadFont(o.font);
     const v = {
       '--font': `'${o.font}', system-ui, sans-serif`, '--fs': o.fontSize + 'px', '--color': o.color, '--accent': o.accent,
@@ -143,6 +156,41 @@
         ${o.showBar ? `<div class="bar"><div style="width:${t.percent}%"></div></div>` : ''}
         ${o.showSets ? setRows(o, g) : ''}</div></div></div>`;
     },
+    // Achievement hunt: the picked achievements as a checklist that ticks off live.
+    hunt(o) {
+      const h = state.hunt || { items: [] };
+      const got = a => !!(a.earned || huntFake.has(a.id));
+      let items = h.items.slice();
+      if (o.doneOrder === 'bottom') items.sort((a, b) => got(a) - got(b));
+      else if (o.doneOrder === 'top') items.sort((a, b) => got(b) - got(a));
+      else if (o.doneOrder === 'hide') items = items.filter(a => !got(a) || huntJust.has(a.id));
+      const done = h.items.filter(got).length, total = h.items.length, pct = total ? Math.round(done / total * 100) : 0;
+      const p = o.progress || 'count';
+      const count = p === 'none' || p === 'bar' ? '' : `<span class="hu-count">${p === 'percent' ? pct + '%' : `${done}/${total}`}</span>`;
+      const bar = p === 'bar' || p === 'both' ? `<div class="bar hu-bar"><div style="width:${pct}%"></div></div>` : '';
+      const atTop = (o.progressPos || 'heading') === 'heading';
+      const head = o.heading || (atTop && count) ? `<div class="list-head hu-head">${o.heading ? `<span class="heading" style="margin:0">${esc(o.heading)}</span>` : '<span></span>'}${atTop ? count : ''}</div>` : '';
+      if (!total) return `<div class="panel">${head}<div class="empty">${esc(o.emptyText || 'No hunt set up yet')}</div></div>`;
+      const check = '<span class="hu-check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+      const rows = items.map(a => { const i = h.items.indexOf(a) + 1, d = got(a);
+        return `<div class="hu-item${d ? ' done' : ''}${huntJust.has(a.id) ? ' just' : ''}" data-id="${a.id}">${o.check !== 'none' ? check : ''}${o.numbered ? `<span class="hu-num">${i}.</span>` : ''}${o.showBadge !== false ? `<img src="${esc(a.badge)}">` : ''}
+          <div class="hu-txt"><div class="t"><span class="hu-tt">${esc(a.title)}</span>${o.showPoints !== false ? `<span class="pts">${a.points}</span>` : ''}${setTag(a, o.showSet)}</div>${o.showDescription ? `<div class="d">${esc(a.description)}</div>` : ''}</div></div>`; }).join('');
+      const complete = done === total && o.completeText ? `<div class="hu-complete">${esc(o.completeText)}</div>` : '';
+      return `<div class="panel hu">${head}${atTop ? bar : ''}<div class="scroller"><div class="scroller-inner">${rows}${complete}</div></div>${atTop ? '' : `<div class="hu-foot">${count}${bar}</div>`}</div>`;
+    },
+    // Session goal: a progress bar with a celebration when it's reached.
+    goal(o) {
+      const g = goalPreview || state.goal;
+      if (!g || !g.enabled) return `<div class="panel"><div class="empty">${esc(o.emptyText || 'No goal set')}</div></div>`;
+      const pc = g.unit === '%', n = v => pc ? Math.round(v) + '%' : fmt(v);
+      const nums = o.showNumbers !== false ? `${n(g.current)} / ${n(g.target)}${pc ? '' : ' ' + esc(g.unit)}` : '', pct = o.showPercent !== false && !pc ? Math.floor(g.pct) + '%' : '';
+      const txt = [nums, pct].filter(Boolean).join(' · '), pos = o.numbersPos || 'right';
+      const label = o.showLabel !== false && g.label ? `<span class="go-label">${esc(g.label)}</span>` : '<span></span>';
+      const top = label !== '<span></span>' || (pos === 'right' && txt) ? `<div class="go-top">${label}${pos === 'right' && txt ? `<span class="go-num">${txt}</span>` : ''}</div>` : '';
+      return `<div class="panel go${g.reached ? ' reached' : ''}">${o.heading ? `<div class="heading">${esc(o.heading)}</div>` : ''}${top}
+        <div class="go-wrap"><div class="go-bar"><div class="go-fill" data-w="${g.pct}" style="width:${g.pct}%"></div></div>${pos === 'inside' && txt ? `<span class="go-in">${txt}</span>` : ''}</div>
+        ${pos === 'below' && txt ? `<div class="go-num go-below">${txt}</div>` : ''}${g.reached && o.reachedText ? `<div class="go-done">${esc(o.reachedText)}</div>` : ''}</div>`;
+    },
     presence(o) {
       const text = (o.prefix || '') + ((state.user && state.user.richPresence) || '');
       return `<div class="panel" style="justify-content:center"><div class="presence${o.marquee ? ' marquee' : ''}" style="justify-content:${o.align === 'center' ? 'center' : o.align === 'right' ? 'flex-end' : 'flex-start'};--dur:${Math.max(8, text.length / 4)}s"><span>${esc(text)}</span></div></div>`;
@@ -217,7 +265,10 @@
     const ghost = gameChanged && window.SwitchFX ? makeGhost(ov) : null;
     const html = R[type](o);
     if (html !== lastHtml) {
+      const oldFill = type === 'goal' && ov.querySelector('.go-fill'), oldW = oldFill ? oldFill.style.width : null;
       ov.innerHTML = html; lastHtml = html;
+      const nf = type === 'goal' && ov.querySelector('.go-fill');
+      if (nf && oldW && oldW !== nf.style.width) { const to = nf.style.width; nf.style.transition = 'none'; nf.style.width = oldW; void nf.offsetWidth; nf.style.transition = ''; nf.style.width = to; } // grow from where it was
       if (window.RetroFX) ov.querySelectorAll('.panel').forEach(pn => {
         RetroFX.applyDecor(pn, o.decor, o.decorColor, o.decorOpacity);
         RetroFX.applyFrame(pn, o.frame, o.borderColor || o.accent);
@@ -269,15 +320,66 @@
     prevEarned = { gameId: state.game.id, ids: now };
   }
 
+  // ---------------------------------------------------------- achievement hunt: tick-off animation
+  // huntJust: ticked recently (highlighted) · huntFake: pretend-ticked by the Preview button
+  const huntJust = new Set(), huntFake = new Set();
+  let prevHunt = null;
+  const huntOpts = () => (config && config.overlays.hunt) || {};
+  function huntTick(id) {
+    const o = huntOpts();
+    huntJust.add(id); lastHtml = ''; render();
+    const row = root.querySelector(`.hu-item[data-id="${id}"]`);
+    if (row && window.ListFX) {
+      const target = row.querySelector('img') || row.querySelector('.hu-check') || row;
+      ListFX.play(target, { unlockMotion: o.tickMotion || 'stamp', unlockEffect: o.tickEffect || 'sparkle', unlockText: o.tickText || '', unlockColor: o.doneColor || o.accent, unlockSound: o.tickSound, unlockVolume: o.tickVolume, accent: o.accent, font: o.font, scrollToNew: true });
+    }
+    const h = state.hunt || { items: [] }, all = h.items.length && h.items.every(a => a.earned || huntFake.has(a.id));
+    if (all) setTimeout(() => { const b = root.querySelector('.hu-complete') || root.querySelector('.hu-head') || root.firstElementChild; if (b && window.ListFX && o.completeFx !== 'none') { ListFX.burstAt(b, o.completeFx || 'fireworks', { color1: o.doneColor || o.accent }, 1600); setTimeout(() => ListFX.burstAt(b, o.completeFx || 'fireworks', { color1: o.accent }, 1600), 500); }
+      if (o.completeSound && window.RetroFX && RetroFX.playSynth) RetroFX.playSynth(o.completeSound, +o.tickVolume || .6); }, 900);
+    setTimeout(() => { huntJust.delete(id); huntFake.delete(id); /* a preview unticks again */ lastHtml = ''; render(); }, Math.max(1, +o.highlightSec || 8) * 1000);
+  }
+  function trackHunt() {
+    const h = state.hunt; if (!h) return;
+    const now = new Set(h.items.filter(a => a.earned).map(a => a.id));
+    if (type === 'hunt' && prevHunt && prevHunt.gameId === h.gameId) for (const id of now) if (!prevHunt.ids.has(id) && prevHunt.listed.has(id)) setTimeout(() => huntTick(id), 50);
+    prevHunt = { gameId: h.gameId, ids: now, listed: new Set(h.items.map(a => a.id)) };
+  }
+  // ---------------------------------------------------------- session goal: celebration
+  let goalPreview = null, goalT = null;
+  function fxAt(x, y, size, kind, col) { // a burst of size px centred on (x, y)
+    const d = document.createElement('div'); d.style.cssText = `position:fixed;left:${x - size / 2}px;top:${y - size / 3.2}px;width:${size}px;height:${size / 1.6}px;pointer-events:none`;
+    document.body.appendChild(d); ListFX.burstAt(d, kind, { color1: col }, 1500); setTimeout(() => d.remove(), 200);
+  }
+  function goalCelebrate() {
+    const o = (config && config.overlays.goal) || {}, ov = root.firstElementChild; if (!ov) return;
+    ov.classList.remove('celebrate'); void ov.offsetWidth; ov.classList.add('celebrate');
+    clearTimeout(goalT); goalT = setTimeout(() => { ov.classList.remove('celebrate'); if (goalPreview) { goalPreview = null; lastHtml = ''; render(); } }, Math.max(2, +o.celebrateSec || 8) * 1000);
+    const bar = ov.querySelector('.go-bar'); if (!bar || !window.ListFX) return;
+    const r = bar.getBoundingClientRect(), size = Math.max(120, Math.min(innerWidth, innerHeight) * .9), col = o.reachedColor || o.accent;
+    const kinds = [o.celebrateFx, o.celebrateFx2].filter(k => k && k !== 'none');
+    kinds.forEach((k, j) => [.2, .5, .8].forEach((f, i) => setTimeout(() => fxAt(r.left + r.width * f, r.top + r.height / 2, size, k, col), (i + j * 3) * 220)));
+    if (o.celebrateSound && window.RetroFX && RetroFX.playSynth) RetroFX.playSynth(o.celebrateSound, +o.celebrateVolume || .7);
+  }
+
   // ---------------------------------------------------------- live connection
   if (type === 'alerts') setupAlerts();
   const es = Live('/events'); // one shared connection per page
+  if (window.SceneVolume) SceneVolume.listen(es); // alert volume follows the OBS scene on air (Setup tab → OBS)
   es.addEventListener('config', e => {
     config = JSON.parse(e.data); lastHtml = '';
     if (stage) { const cv = config.alerts.canvas || {}; AlertEngine.setStageSize(cv.width, cv.height); AlertEngine.fitStage(stage, stage.parentNode); }
     render();
   });
-  es.addEventListener('state', e => { state = JSON.parse(e.data); trackNewUnlocks(); render(); });
+  es.addEventListener('state', e => { const keep = state && state.goal; state = JSON.parse(e.data); if (!state.goal && keep) state.goal = keep; trackNewUnlocks(); trackHunt(); render(); });
+  es.addEventListener('goal', e => { if (state) { state.goal = JSON.parse(e.data); if (type === 'goal') render(); } });
+  es.addEventListener('goal-reached', e => { if (type !== 'goal' || !state) return; state.goal = JSON.parse(e.data); lastHtml = ''; render(); setTimeout(goalCelebrate, 1100); }); // after the bar has filled up
+  es.addEventListener('goal-test', e => { if (type !== 'goal' || !state) return; const d = JSON.parse(e.data); goalPreview = Object.assign({}, d, { current: d.target, pct: 100, reached: true, label: d.label || 'Tonight’s goal', unit: d.unit || 'achievements', target: d.target || 10 }); lastHtml = ''; render(); setTimeout(goalCelebrate, 1100); });
+  es.addEventListener('hunt-test', e => {
+    if (type !== 'hunt' || !state || !state.hunt) return;
+    const d = JSON.parse(e.data || '{}'), open = state.hunt.items.filter(a => !a.earned && !huntFake.has(a.id));
+    const a = open.find(x => x.id === d.id) || open[0]; if (!a) return;
+    huntFake.add(a.id); huntTick(a.id);
+  });
   es.addEventListener('alerts', e => { if (queue && config) { const d = JSON.parse(e.data); queue.push(d.items, { styleId: d.styleId }); } });
   es.addEventListener('clear', () => { if (queue) queue.clear(); });
   // "Preview game switch" in the Overlays tab: replay a switch on the current content.

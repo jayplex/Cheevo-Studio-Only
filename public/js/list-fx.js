@@ -212,5 +212,10 @@
     a.onfinish = a.oncancel = () => { c.remove(); img.style.opacity = ''; };
     return dur;
   }
-  root.ListFX = { play, move, MOTIONS, EFFECTS, HIGHLIGHTS, MOVES, msFor: o => Math.round(1500 / Math.max(.2, +o.unlockSpeed || 1)) };
+  // A burst around any element (the hunt and goal overlays' celebrations): sized by the element's height, centred on it.
+  function burstAt(el, kind, o, ms) {
+    const r = el.getBoundingClientRect(), s = Math.max(24, r.height * 1.6), cx = r.left + r.width / 2;
+    effect(el, kind, Object.assign({ color1: '#ffd23f' }, o), ms || 900, { left: cx - s / 2, top: r.top + r.height / 2 - s / 2, width: s, height: s });
+  }
+  root.ListFX = { play, burstAt, move, MOTIONS, EFFECTS, HIGHLIGHTS, MOVES, msFor: o => Math.round(1500 / Math.max(.2, +o.unlockSpeed || 1)) };
 })(window);

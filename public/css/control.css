@@ -206,3 +206,23 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
 .field-range .ms-in { width: 92px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .field-range .ms-in.bad { outline: 2px solid #f87171; }
 .ms-hint { margin: 2px 0 0; font-size: 12px; }
+
+/* ---- Focus tab: achievement hunt + session goal ---- */
+#focus-top { margin-bottom: 16px; }
+.hunt-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.hunt-row { display: flex; gap: 10px; align-items: center; padding: 6px 8px; background: var(--card2); border-radius: 10px; }
+.hunt-row img { width: 40px; height: 40px; border-radius: 8px; flex: none; } .hunt-row img.locked { filter: grayscale(1) brightness(.7); }
+.hunt-row .grow { min-width: 0; } .hunt-row .hint { margin: 0; font-size: 11.5px; }
+.hunt-row.done b { text-decoration: line-through; text-decoration-color: #5cff9d; }
+.hunt-ck { width: 20px; height: 20px; border: 2px solid var(--dim); border-radius: 5px; display: grid; place-items: center; font-size: 13px; flex: none; color: #111; }
+.hunt-row.done .hunt-ck { background: #5cff9d; border-color: #5cff9d; }
+.fitem { position: relative; }
+.fitem.hunted { box-shadow: inset 0 0 0 2px #5cff9d88; }
+.hunt-tag { position: absolute; top: 4px; right: 6px; font-size: 14px; }
+.focus-grid.pick-hunt .fitem { cursor: crosshair; } .focus-grid.pick-hunt .fitem:hover { box-shadow: inset 0 0 0 2px #5cff9d; }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+.goal-grid .full { grid-column: 1 / -1; }
+.goal-status { padding: 8px 10px; background: var(--card2); border-radius: 10px; }
+.goal-line { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.goal-bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 6px; } .goal-bar > div { height: 100%; background: linear-gradient(90deg, #5cff9d, #4dd4ff); border-radius: 999px; transition: width .8s; }
+.legend-row { margin-top: 8px; padding: 8px; border: 1px dashed #ff4fd888; border-radius: 10px; }
