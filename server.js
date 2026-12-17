@@ -4,6 +4,7 @@
 'use strict';
 
 const http = require('http');
+const POLL_SECONDS = 30; // RetroAchievements is checked every 30 seconds — fixed in this edition
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -297,7 +298,7 @@ class Tracker {
       setStatus({ error: e.status ? `RetroAchievements error ${e.status}` + (e.status === 401 ? ' (check username / API key)' : '') : `Can't reach RetroAchievements (${e.message})`, message: `Retrying in ${this.backoff}s` });
       console.error('[poll]', e.message);
     }
-    const wait = (this.backoff || Math.max(config.pollUnlock ? 10 : 30, Number(config.pollSeconds) || 30)) * 1000;
+    const wait = (this.backoff || POLL_SECONDS) * 1000;
     setStatus({ nextPollAt: new Date(Date.now() + wait).toISOString() });
     this.timer = setTimeout(() => this.loop(session), wait);
   }
@@ -794,6 +795,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/config') {
         const credsChanged = (body.username !== undefined && body.username !== config.username) || (body.apiKey && !body.apiKey.startsWith('••'));
         if (body.apiKey && body.apiKey.startsWith('••')) delete body.apiKey;
+        delete body.pollSeconds; delete body.pollUnlock; // fixed at 30 s
         if (body.updates) { delete body.updates.hasToken; if (typeof body.updates.token === 'string') { if (body.updates.token.startsWith('••')) delete body.updates.token; else body.updates.token = body.updates.token.trim(); } }
         const styles = body.alerts && Array.isArray(body.alerts.styles) ? body.alerts.styles.map(s => Defaults.makeStyle(s)) : null;
         Defaults.merge(config, body);

@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.25.4. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.25.5. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus and Media tabs, with no Twitch, chat or chatbot features. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -215,6 +215,7 @@ All URLs start with `http://localhost:4747`. In OBS: **Sources → + → Browser
 
 The change list is shown on the Setup tab after each update.
 
+- **1.25.5** — RetroAchievements is checked every 30 seconds.
 - **1.25.4** — Updates can come from a private GitHub repository: paste a read-only GitHub token under Setup → Updates → 🔑 GitHub token.
 - **1.25.3** — Keep the background option for alert animations; automatic background removal can be switched off.
 - **1.25.2** — Stop Cheevo Studio and other yes/no questions now ask inside the page (works in OBS docks and app browsers). Cleanup of leftover options from features this edition doesn't have.

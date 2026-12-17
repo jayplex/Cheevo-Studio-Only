@@ -97,15 +97,11 @@
     { const u = config.updates || {}, inp = $('#upd-token'); if (inp && document.activeElement !== inp) inp.value = u.token || '';
       const st = $('#upd-token-state'); if (st) st.textContent = u.hasToken ? 'A token is saved.' : 'No token saved — updates are read from the public repository.';
       const d = $('.upd-token'); if (d && u.hasToken && !d.dataset.seen) { d.open = true; d.dataset.seen = 1; } }
-    const pmin = config.pollUnlock ? 10 : 30; $('#cfg-poll').min = pmin; $('#cfg-poll').value = Math.max(pmin, +config.pollSeconds || 30); $('#cfg-hardcore').checked = config.hardcoreOnly; $('#cfg-autostart').checked = config.autoStart; $('#cfg-subsets').checked = config.trackSubsets !== false;
+    $('#cfg-hardcore').checked = config.hardcoreOnly; $('#cfg-autostart').checked = config.autoStart; $('#cfg-subsets').checked = config.trackSubsets !== false;
   }
-  $('#cfg-poll-l').ondblclick = async () => {
-    const on = !config.pollUnlock;
-    try { config = Object.assign(config, await api('/api/config', { pollUnlock: on })); fillSetup(); toast(on ? '⏱' : '⏱ 30'); } catch (e) { toast(e.message); }
-  };
   $('#btn-save-account').onclick = async () => {
     try {
-      const body = { username: $('#cfg-username').value.trim(), pollSeconds: Math.max(config.pollUnlock ? 10 : 30, +$('#cfg-poll').value || 30), hardcoreOnly: $('#cfg-hardcore').checked, autoStart: $('#cfg-autostart').checked, trackSubsets: $('#cfg-subsets').checked };
+      const body = { username: $('#cfg-username').value.trim(), hardcoreOnly: $('#cfg-hardcore').checked, autoStart: $('#cfg-autostart').checked, trackSubsets: $('#cfg-subsets').checked };
       const k = $('#cfg-apikey').value.trim(); if (k && !k.startsWith('••')) body.apiKey = k;
       config = Object.assign(config, await api('/api/config', body));
       await api('/api/start', {}); toast('Saved — tracking started');
