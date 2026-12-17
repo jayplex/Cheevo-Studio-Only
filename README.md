@@ -85,7 +85,7 @@ Files in `stream-labels/` are updated on every change:
 
 ## Notes
 
-- The tracker polls every 30 s. It uses `API_GetUserRecentlyPlayedGames` and `API_GetUserRecentAchievements` each poll, reloads the game only when it changes (and every 5 min to resync), and backs off up to 5 min on errors. Be kind to RA's servers.
+- The tracker polls every 30 s (fixed). It uses `API_GetUserRecentlyPlayedGames` and `API_GetUserRecentAchievements` each poll, reloads the game only when it changes (and every 5 min to resync), and backs off up to 5 min on errors. Be kind to RA's servers.
 - **Bonus sets** use RetroAchievements' v2 API with the same Web API key. If v2 can't be reached, the main set is still tracked and the bonus sets are retried every 5 minutes. Turn it off with *Track bonus sets* in Setup.
 - **Hardcore only** is on by default. Turn it off to alert on softcore unlocks too.
 - The server listens only on this computer (127.0.0.1). Set `HOST=0.0.0.0` to use the overlays from a second streaming PC on your network.
