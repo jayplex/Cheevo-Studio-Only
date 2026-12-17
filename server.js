@@ -769,6 +769,55 @@ async function toWebm(srcRel) {
   });
 }
 
+// ---------------------------------------------------------------- pre-stream check
+// Every open overlay page by type: how many are open, how many of those inside OBS, and in-app previews (not counted).
+function overlayPages() {
+  const out = {};
+  for (const c of clients) {
+    if (!c.page) continue; // the control page
+    const o = out[c.page] = out[c.page] || { open: 0, obs: 0, preview: 0 };
+    if (c.embed) o.preview++; else { o.open++; if (/OBS/i.test(c.ua)) o.obs++; }
+  }
+  return out;
+}
+let ovPagesT = null;
+function broadcastOverlayPages() { clearTimeout(ovPagesT); ovPagesT = setTimeout(() => broadcast('overlay-pages', overlayPages()), 300); }
+// The "Pre-stream check" on the Setup tab plays one of each of these, one after another, on the overlay named by page.
+const DATA_PAGES = ['focus', 'recent', 'list', 'user', 'game', 'progress', 'presence', 'media'];
+const PRESTREAM = [
+  { id: 'unlock', icon: '🏆', label: 'Achievement unlock', group: 'Achievement alerts', page: 'alerts', run: () => testAlert('achievement', {}) },
+  { id: 'rare', icon: '💎', label: 'Rare achievement', group: 'Achievement alerts', page: 'alerts', run: () => testAlert('achievement', { rare: true }) },
+  { id: 'mastery', icon: '👑', label: 'Mastery', group: 'Achievement alerts', page: 'alerts', run: () => testAlert('mastery', {}) },
+  { id: 'beaten', icon: '🏁', label: 'Game beaten', group: 'Achievement alerts', page: 'alerts', run: () => testAlert('beaten', {}) },
+  { id: 'switch', icon: '🔄', label: 'Data overlays (game-switch animation)', group: 'Data overlays', page: 'focus', pages: DATA_PAGES, run: () => broadcast('switch-test', {}) },
+  { id: 'list', icon: '✨', label: 'Achievement list unlock', group: 'Data overlays', page: 'list', run: () => broadcast('list-test', {}) }
+];
+function prestreamState() {
+  return { items: PRESTREAM.map(it => ({ id: it.id, icon: it.icon, label: it.label, group: it.group, page: it.page, pages: it.pages || [it.page], on: it.on !== false })), pages: overlayPages() };
+}
+function prestreamPlay(id) {
+  const it = PRESTREAM.find(x => x.id === id); if (!it) throw Object.assign(new Error('Unknown check item'), { status: 404 });
+  const pages = overlayPages();
+  lastAlertAt = Date.now(); // counts as an alert: an automatic update waits
+  it.run();
+  console.log(`  Pre-stream check: ${it.label} → /overlay/${it.page}`);
+  return { ok: true, page: it.page, open: (it.pages || [it.page]).some(p => pages[p] && pages[p].open > 0), pages };
+}
+
+// ---------------------------------------------------------------- settings export / import
+// Same file format as Stream Station (so a file from either app imports into the other; parts this app has no use for
+// are skipped). Passwords and keys are never in an export, and an import never touches this PC's.
+const SB = require('./settings-backup.js');
+function exportSettings() { return { app: 'cheevo-studio', kind: 'backup', edition: 'tracker', version: require('./package.json').version, exportedAt: new Date().toISOString(), secrets: false, config: SB.stripSecrets(config), botData: null }; }
+function safetyCopy() { // how things were right before an import, sign-ins included (stays on this computer)
+  try {
+    const dir = path.join(ROOT, 'backups'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `before-import-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`), JSON.stringify(Object.assign(exportSettings(), { secrets: true, config }), null, 1));
+    const all = fs.readdirSync(dir).filter(f => /^before-import-.*\.json$/.test(f)).sort().reverse();
+    for (const f of all.slice(10)) fs.unlinkSync(path.join(dir, f));
+  } catch (e) { console.log('  Settings import: couldn’t save a safety copy — ' + e.message); }
+}
+
 // ---------------------------------------------------------------- HTTP
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.apng': 'image/apng', '.svg': 'image/svg+xml', '.webm': 'video/webm', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
 const MEDIA_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.apng', '.webm', '.mp4', '.mov', '.mp3', '.wav', '.ogg', '.m4a']);
@@ -806,14 +855,18 @@ function safeJoin(base, rel) {
 }
 
 // A page connected for live updates (SSE or WebSocket): send it everything it needs, then keep it posted.
-function addClient(c, req) {
+function addClient(c, url, req, ua) {
+  c.page = url.searchParams.get('page') || ''; // the overlay type (empty for the control page)
+  c.embed = url.searchParams.get('embed') === '1'; // a preview inside this app's own page, not a real overlay
+  c.ua = String(ua || '');
   c.send('version', JSON.stringify({ v: currentVersion }));
   c.send('update', JSON.stringify(updater.status));
   c.send('config', JSON.stringify(publicConfig()));
   c.send('state', JSON.stringify(snapshot()));
   c.send('scene-volume', JSON.stringify(obs.volume()));
   clients.add(c);
-  req.on('close', () => { clients.delete(c); });
+  if (c.page) broadcastOverlayPages();
+  req.on('close', () => { if (clients.delete(c) && c.page) broadcastOverlayPages(); });
 }
 // Minimal WebSocket server for /events (text frames out; reads only close/ping frames in).
 // OBS's browser allows just 6 ordinary connections to one address across ALL its Browser Sources, so overlays
@@ -855,7 +908,7 @@ function wsAccept(req, socket) {
   });
   socket.on('error', close);
   socket.on('close', () => { open = false; });
-  addClient(c, { on: (ev, fn) => socket.on(ev, fn) });
+  addClient(c, url, { on: (ev, fn) => socket.on(ev, fn) }, req.headers['user-agent']);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -864,7 +917,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      addClient({ send: (e, json) => res.write(`event: ${e}\ndata: ${json}\n\n`), ping: () => res.write(': ping\n\n') }, req);
+      addClient({ send: (e, json) => res.write(`event: ${e}\ndata: ${json}\n\n`), ping: () => res.write(': ping\n\n') }, url, req, req.headers['user-agent']);
       return;
     }
     if (p.startsWith('/api/')) {
@@ -873,6 +926,11 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/obs') return sendJson(res, 200, obs.status());
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
+      if (req.method === 'GET' && p === '/api/prestream') return sendJson(res, 200, prestreamState());
+      if (req.method === 'GET' && p === '/api/backup') { // settings only, never passwords or keys
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="cheevo-studio-settings-${new Date().toISOString().slice(0, 10)}.json"` });
+        return res.end(JSON.stringify(exportSettings(), null, 1));
+      }
       if (req.method === 'GET' && p === '/api/ffmpeg') return sendJson(res, 200, await FF.status());
       if (req.method === 'GET' && p === '/api/launchbox/search') {
         return sendJson(res, 200, lb.search(url.searchParams.get('q') || '', 40).map(g => ({ id: g.id, title: g.title, platform: g.platform, box: !!lb.art(g, 'box') })));
@@ -894,6 +952,20 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { url: '/media/' + encodeURIComponent(final), name: final });
       }
 
+      if (p === '/api/restore') { // { backup, preview } → what would change; { backup, parts } → bring those parts in
+        try {
+          const b = JSON.parse((await readBody(req, 50 * 1024 * 1024)).toString() || '{}');
+          if (b.preview) return sendJson(res, 200, SB.preview(config, b.backup, { keepLocal: true, defaults: Defaults.config() }));
+          safetyCopy();
+          const poll = config.pollSeconds; // fixed in this edition
+          const done = SB.restore(config, b.backup, Array.isArray(b.parts) ? b.parts : null, { keepLocal: true, defaults: Defaults.config() });
+          config.pollSeconds = poll;
+          if (config.alerts && Array.isArray(config.alerts.styles)) config.alerts.styles = config.alerts.styles.map(s => Defaults.makeStyle(s));
+          saveConfig(); broadcastConfig(); broadcastState(); writeLabels();
+          if (done.some(k => ['username', 'trackSubsets', 'hardcoreOnly'].includes(k)) && state.status.running) tracker.start();
+          return sendJson(res, 200, { ok: true, restored: done });
+        } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      }
       const body = JSON.parse((await readBody(req, 5 * 1024 * 1024)).toString() || '{}');
       if (p === '/api/config') {
         const credsChanged = (body.username !== undefined && body.username !== config.username) || (body.apiKey && !body.apiKey.startsWith('••'));
@@ -987,6 +1059,7 @@ const server = http.createServer(async (req, res) => {
         if (state.game && state.game.id === id) { await attachLaunchBox(state.game); broadcastState(); }
         return sendJson(res, 200, lbStatus());
       }
+      if (p === '/api/prestream/play') { try { return sendJson(res, 200, prestreamPlay(String(body.id || ''))); } catch (e) { return sendJson(res, e.status || 500, { error: e.message }); } }
       if (p === '/api/clear-alerts') { broadcast('clear', {}); return sendJson(res, 200, { ok: true }); }
       if (p === '/api/ffmpeg/install') return sendJson(res, 200, await FF.install());
       if (p === '/api/media/convert') {

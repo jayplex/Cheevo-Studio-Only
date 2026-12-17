@@ -18,7 +18,7 @@
     <button data-tab="focus">Focus</button>
     <button data-tab="library">Media</button>
   </nav>
-  <div class="status"><span id="status-dot" class="dot"></span><span id="status-text">…</span>
+  <div class="status"><button id="btn-prestream" class="sm" title="Play one of every alert and overlay to check OBS before going live">🧪 Pre-stream check</button><span id="status-dot" class="dot"></span><span id="status-text">…</span>
     <button id="btn-start" class="primary sm">Start</button><button id="btn-stop" class="sm">Stop</button></div>
 </header>
 
@@ -52,6 +52,8 @@
         <p class="hint">Cheevo Studio runs in the background. Stopping it removes the overlays from OBS until you run <b>start.bat</b> again.</p>
       </div>
     </div>
+    <div class="card" id="prestream-card"></div>
+    <div class="card" id="backup-card"></div>
     <div class="card" id="lb-card">
       <h2>Game images</h2>
       <p class="hint" style="margin-top:0">By default, box art, title screens and icons come from the RetroAchievements website. If you use LaunchBox, Cheevo Studio can use the artwork already on your computer instead: box fronts, 3D boxes, clear logos, carts, fanart and screenshots. It only reads your LaunchBox folder and never changes anything in it.</p>
@@ -228,6 +230,8 @@
 <script src="/js/themes.js"></script>
 <script src="/js/control.js"></script>
 <script src="/js/obs-ui.js"></script>
+<script src="/js/prestream-ui.js"></script>
+<script src="/js/backup-ui.js"></script>
 <script src="/js/list-fx.js"></script>
 <script src="/js/switch-fx.js"></script>
 </body>

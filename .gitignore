@@ -3,6 +3,7 @@ config.json.tmp
 stream-labels/*
 !stream-labels/.gitkeep
 node_modules/
+backups/
 .update-backup/
 .update-manifest.json
 .tracker-state.json

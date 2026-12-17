@@ -305,6 +305,8 @@
       overlays: overlayDefaults(), theme: 'studio',
       launchbox: { enabled: false, dir: '', overrides: {} }, // off = images come from the RetroAchievements website
       updates: { auto: true },
+      // Setup tab → Pre-stream check: which samples to play (id → false to leave one out) and the wait between them.
+      prestream: { gapMs: 7000, items: {} },
       // Game-switch animation for every data overlay (each overlay can pick its own on the Overlays tab).
       overlayFx: { switchAnim: 'cycle', speed: 1, pool: [], onLoad: false },
       // OBS (obs-websocket v5, built into OBS 28+): scene autopilot, BRB when idle, alert volume per scene. See obs.js.

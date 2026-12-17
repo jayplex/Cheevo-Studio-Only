@@ -5,8 +5,12 @@
 // toward that limit. Pages that ask for the same URL share one connection.
 (function () {
   const shared = {};
+  // A page shown inside another page (the app's own overlay previews) says so, so it isn't counted as an overlay in OBS.
+  let inFrame = false; try { inFrame = window.top !== window; } catch (e) { inFrame = true; }
   function Live(url) {
     if (shared[url]) return shared[url];
+    const key = url;
+    if (inFrame && /[?&]page=/.test(url)) url += '&embed=1';
     const handlers = {};
     let ws = null, es = null, opened = false, fails = 0;
     const fire = (type, data) => { for (const fn of handlers[type] || []) { try { fn({ type, data }); } catch (e) { console.error(e); } } };
@@ -34,7 +38,7 @@
         if (es && first) es.addEventListener(type, e => fire(type, e.data));
       }
     };
-    shared[url] = api;
+    shared[key] = api;
     connect();
     return api;
   }

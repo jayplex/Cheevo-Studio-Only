@@ -363,7 +363,7 @@
 
   // ---------------------------------------------------------- live connection
   if (type === 'alerts') setupAlerts();
-  const es = Live('/events'); // one shared connection per page
+  const es = Live('/events?page=' + encodeURIComponent(type)); // one shared connection per page; the type tells the app which overlays are open (Pre-stream check)
   if (window.SceneVolume) SceneVolume.listen(es); // alert volume follows the OBS scene on air (Setup tab → OBS)
   es.addEventListener('config', e => {
     config = JSON.parse(e.data); lastHtml = '';

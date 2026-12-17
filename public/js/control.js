@@ -1499,6 +1499,6 @@
       return null;
     }
   }
-  // For the OBS cards on the Setup tab (obs-ui.js).
-  window.CheevoUI = { field, api, toast, esc, clone, get config() { return config; }, get state() { return state; } };
+  // For the Setup tab's OBS, Pre-stream check and Export / Import cards (obs-ui.js, prestream-ui.js, backup-ui.js).
+  window.CheevoUI = { field, api, toast, ask, esc, clone, get config() { return config; }, get state() { return state; } };
 })();
