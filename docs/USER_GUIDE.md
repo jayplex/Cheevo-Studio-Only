@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.26.3. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.26.4. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -116,6 +116,13 @@ Tick **Pin on screen** to work on a live preview:
 The alerts overlay is **1280×720** by default. You can change it (e.g. 800×300) and tick **Fit alert to canvas** so each alert fills a small box. In Fit mode the card is sized on its own, so moving the animation never resizes the card.
 
 ---
+
+### 📢 Read alerts out loud
+
+At the bottom of the Alerts tab. A voice says a line after the alert's sound, on the alerts overlay (tick **Control audio via OBS** on that Browser Source so it reaches your stream).
+- **Which alerts:** achievement unlocked (off by default), rare achievement, mastery and game beaten — each with its own line (`{title}` `{points}` `{unlockRate}` `{game}`) and a **▶** button to hear it.
+- **Voice:** the built-in browser voice (works right away, sounds robotic, and OBS may have no voices), or a voice server on your network — OpenAI-style such as **Kokoro-FastAPI** (e.g. `http://192.168.1.20:8880`, voice `af_heart`) or **Piper**.
+- **Starts after** sets how long after the alert begins the voice starts.
 
 ## Overlays tab
 
@@ -279,6 +286,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.26.4** — 📢 Read alerts out loud: a voice reads achievement alerts (Alerts tab, at the bottom).
 - **1.26.3** — Confetti no longer flashes in the top-left corner first.
 - **1.26.2** — The list overlay's "Moving up" styles now look clearly different from each other.
 - **1.26.1** — A **Guide** tab: this guide inside the app, with contents and search, always matching your version.

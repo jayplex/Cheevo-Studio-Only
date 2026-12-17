@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.26.3",
+  "version": "1.26.4",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -16,6 +16,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.26.4": "📢 Read alerts out loud (Alerts tab, at the bottom): a voice reads rare achievements, masteries and beaten games (and every unlock, if you like) after the alert's sound — with the browser voice or a voice server such as Kokoro or Piper.",
     "1.26.3": "Fix: confetti pieces no longer flash in the top-left corner before they fly.",
     "1.26.2": "Achievement list: The move styles now look clearly different even when the badge travels to the top corner: slide goes in a straight line, fly swoops in a wide spinning arc, hop bounces along, bubble wobbles, and float & drop stays on screen.",
     "1.26.1": "New Guide tab: the user guide inside the app, with contents and search. It always matches the version you have installed.",

@@ -96,11 +96,15 @@ function saveConfig() {
     fs.renameSync(tmp, CONFIG_FILE);
   }, 250);
 }
+// 📢 Read alerts out loud (alert-voice.js): a voice server or the browser voice reads achievement alerts.
+const AlertVoice = require('./alert-voice.js');
+const alertVoice = new AlertVoice({ getConfig: () => config, tracker: true, log: m => console.log(m) });
 function publicConfig() {
   const c = JSON.parse(JSON.stringify(config));
   c.hasKey = !!config.apiKey;
   c.apiKey = config.apiKey ? '••••••••' + config.apiKey.slice(-4) : '';
   if (c.updates) { c.updates.hasToken = !!c.updates.token; c.updates.token = c.updates.token ? '••••••••' + String(c.updates.token).slice(-4) : ''; } // the GitHub token never leaves the server
+  if (c.alertVoice && c.alertVoice.apiKey) c.alertVoice.apiKey = '••••••••' + String(c.alertVoice.apiKey).slice(-4);
   if (c.obs) { c.obs.hasPassword = !!c.obs.password; c.obs.password = c.obs.password ? '••••••••' : ''; } // the OBS WebSocket password stays on this computer
   return c;
 }
@@ -593,6 +597,7 @@ function emitAlerts(alerts) {
   lastAlertAt = Date.now();
   const ctx = alertContext();
   const items = alerts.map(a => Object.assign({ ctx }, a));
+  try { alertVoice.attachAchievements(items, 5); } catch (e) { console.log('  Alert voice: ' + e.message); }
   state.lastAlerts = items;
   broadcast('alerts', { items });
   try { session.add(alerts); checkGoal(false); } catch (e) { console.log('  Goal: ' + e.message); }
@@ -925,6 +930,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/state') return sendJson(res, 200, snapshot());
       if (req.method === 'GET' && p === '/api/obs') return sendJson(res, 200, obs.status());
       // Guide tab: the guide that came with this version (docs/USER_GUIDE.md).
+      if (req.method === 'GET' && p.startsWith('/api/tts/')) { const a = await alertVoice.audio(p.slice(9)); if (!a) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': a.type, 'Content-Length': a.buf.length, 'Cache-Control': 'no-store' }); return res.end(a.buf); }
       if (req.method === 'GET' && p === '/api/guide') { try { res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(path.join(ROOT, 'docs', 'USER_GUIDE.md'))); } catch (e) { return sendJson(res, 404, { error: 'Guide not found' }); } }
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
@@ -969,6 +975,16 @@ const server = http.createServer(async (req, res) => {
         } catch (e) { return sendJson(res, 400, { error: e.message }); }
       }
       const body = JSON.parse((await readBody(req, 5 * 1024 * 1024)).toString() || '{}');
+      if (p === '/api/tts/test') { // 📢 hear one alert's line
+        const k = String(body.kind || 'rare'), V = alertVoice.c;
+        const sample = { title: 'No Hits on Kraid', points: 25, unlockRate: 1.2, game: (state.game && state.game.title) || 'Super Metroid' };
+        const was = V.kinds[k] && V.kinds[k].on; if (V.kinds[k]) V.kinds[k].on = true; const en = V.enabled; V.enabled = true;
+        const line = alertVoice.line(k, sample); V.enabled = en; if (V.kinds[k]) V.kinds[k].on = was;
+        if (!line) return sendJson(res, 400, { error: 'Nothing to say for that alert' });
+        const sp = alertVoice.prepare(line);
+        if (sp.url) { const a = await alertVoice.audio(sp.url.slice(9)); if (!a) return sendJson(res, 502, { error: 'The voice server didn’t answer — check its address' }); }
+        return sendJson(res, 200, { line, speak: sp });
+      }
       if (p === '/api/config') {
         const credsChanged = (body.username !== undefined && body.username !== config.username) || (body.apiKey && !body.apiKey.startsWith('••'));
         if (body.apiKey && body.apiKey.startsWith('••')) delete body.apiKey;
@@ -976,6 +992,7 @@ const server = http.createServer(async (req, res) => {
         if (body.updates) { delete body.updates.hasToken; if (typeof body.updates.token === 'string') { if (body.updates.token.startsWith('••')) delete body.updates.token; else body.updates.token = body.updates.token.trim(); } }
         const styles = body.alerts && Array.isArray(body.alerts.styles) ? body.alerts.styles.map(s => Defaults.makeStyle(s)) : null;
         delete body.huntLists; // changed only through /api/hunt
+        if (body.alertVoice && typeof body.alertVoice.apiKey === 'string') { if (body.alertVoice.apiKey.startsWith('••')) delete body.alertVoice.apiKey; else body.alertVoice.apiKey = body.alertVoice.apiKey.trim(); }
         if (body.obs) { delete body.obs.hasPassword; if (typeof body.obs.password === 'string' && body.obs.password.startsWith('••')) delete body.obs.password; }
         Defaults.merge(config, body);
         if (styles) config.alerts.styles = styles;

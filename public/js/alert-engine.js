@@ -524,6 +524,29 @@ void main(){
     return [(r.left + r.width / 2 - sr.left) * k, (r.top + r.height / 2 - sr.top) * k];
   }
 
+  // 📢 Alert voice: plays the spoken line the app prepared for an alert (sp from the server), after sp.delayMs.
+  // Returns { done } (resolves when it has finished, or at once when there's nothing to say) and stop().
+  function speak(sp) {
+    if (!sp || (!sp.url && !sp.text)) return { done: Promise.resolve(), stop() {} };
+    let au = null, stopped = false, timer = null;
+    const done = new Promise(resolve => {
+      const finish = () => resolve();
+      timer = setTimeout(() => {
+        if (stopped) return finish();
+        if (sp.url) {
+          au = new Audio(sp.url); au.volume = Math.max(0, Math.min(1, +sp.volume || .9));
+          au.onended = finish; au.onerror = finish; au.play().catch(finish);
+          setTimeout(finish, 45000);
+        } else if ('speechSynthesis' in root) {
+          const u = new SpeechSynthesisUtterance(sp.text), v = speechSynthesis.getVoices().find(x => x.name === sp.browserVoice);
+          if (v) u.voice = v; u.rate = +sp.rate || 1; u.volume = Math.max(0, Math.min(1, +sp.volume || .9));
+          u.onend = finish; u.onerror = finish; speechSynthesis.speak(u); setTimeout(finish, 45000);
+        } else finish();
+      }, Math.max(0, +sp.delayMs || 0));
+    });
+    return { done, stop() { stopped = true; clearTimeout(timer); if (au) au.pause(); if (!sp.url && 'speechSynthesis' in root) speechSynthesis.cancel(); } };
+  }
+
   // Plays one alert on a stage. Resolves when it has fully left the screen.
   async function play(stage, style, p, opts) {
     opts = opts || {};
@@ -563,6 +586,7 @@ void main(){
     } else if (style.sound.synth && !opts.muted && root.RetroFX) {
       setTimeout(() => root.RetroFX.playSynth(style.sound.synth, +style.sound.volume), +style.sound.delayMs || 0);
     }
+    if (p && p.speak && !opts.muted) speak(p.speak); // 📢 the spoken line (alert voice)
     const t0 = performance.now();
     if (media) media.play();
 
@@ -619,7 +643,7 @@ void main(){
       const th = +cfg.alerts.batchThreshold || 0;
       const batchStyle = cfg.alerts.styles.find(s => s.enabled && s.match.kind === 'batch');
       if (!opts.styleId && th > 1 && ach.length >= th && batchStyle) {
-        this.q.push({ p: { kind: 'batch', achievements: ach.map(i => i.achievement), count: ach.length, totalPoints: ach.reduce((s, i) => s + (i.achievement.points || 0), 0), ctx: ach[0].ctx } });
+        this.q.push({ p: { kind: 'batch', achievements: ach.map(i => i.achievement), count: ach.length, totalPoints: ach.reduce((s, i) => s + (i.achievement.points || 0), 0), ctx: ach[0].ctx, speak: (ach.find(i => i.speak) || {}).speak } });
       } else ach.forEach(i => this.q.push({ p: i, styleId: opts.styleId }));
       rest.forEach(i => this.q.push({ p: i, styleId: opts.styleId }));
       this.run();
@@ -651,5 +675,5 @@ void main(){
     return s;
   }
 
-  root.AlertEngine = { playClip, build, play, cancel, pickStyle, matches, tokens, fill, AlertQueue, createMedia, detectKeyColor, analyzeBackground, cardCenter, suggestMode, Keyer, fitStage, setStageSize, loadFont, injectCss, get STAGE_W() { return STAGE_W; }, get STAGE_H() { return STAGE_H; } };
+  root.AlertEngine = { playClip, speak, build, play, cancel, pickStyle, matches, tokens, fill, AlertQueue, createMedia, detectKeyColor, analyzeBackground, cardCenter, suggestMode, Keyer, fitStage, setStageSize, loadFont, injectCss, get STAGE_W() { return STAGE_W; }, get STAGE_H() { return STAGE_H; } };
 })(window);

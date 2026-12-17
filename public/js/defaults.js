@@ -299,6 +299,8 @@
       // presetsAdded: built-in styles that came in an update and were already offered once (so deleting one sticks).
       alerts: { gapMs: 600, batchThreshold: 4, muted: false, canvas: { width: 1280, height: 720, fit: false, padding: 20 }, styles: presetStyles(), presetsAdded: ['legendary'] },
       // Achievement hunt lists: { gameId: [achievement ids] }, changed only through /api/hunt.
+      // 📢 Read alerts out loud (alert-voice.js).
+      alertVoice: {enabled: false,source: "browser",engine: "openai",url: "",apiKey: "",model: "kokoro",voice: "af_heart",speed: 1,volume: 0.9,browserVoice: "",delayMs: 1200,readMessages: true,minBits: 100,minTip: 1,maxChars: 200,skipLinks: true,blocked: [],kinds: {achievement: {on: false,text: "Achievement unlocked: {title}!"},rare: {on: true,text: "Rare achievement! {title}. Only {unlockRate} percent of players have it."},mastery: {on: true,text: "{game}, mastered! Every achievement unlocked."},beaten: {on: true,text: "{game} beaten!"}}},
       huntLists: {},
       // Session goal: counted from the start of the session (achievements, points, RetroPoints) or the game's completion.
       goal: { enabled: false, type: 'achievements', target: 10, label: 'Tonight’s goal', gapHours: 4 },
