@@ -99,7 +99,7 @@
           const html = kind === 'coins' ? `<span style="display:block;width:${size * .22}px;height:${size * .22}px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff7b0,#ffcc00 45%,#b88400);box-shadow:inset 0 0 0 2px #8a6200"></span>` : '';
           const css = kind === 'coins' ? '' : `width:${size * .1}px;height:${size * .16}px;background:${col()}`;
           const p = part(html, css);
-          const a = p.animate([{ transform: at(x0, cy, 'rotate(0)'), opacity: 1 }, { transform: at((x0 + x1) / 2, up, `rotate(${rand(180, 540)}deg)`), opacity: 1, offset: .3 }, { transform: at(x1, y1, `rotate(${rand(540, 1080)}deg)`), opacity: .9 }], { duration: ms * rand(1.4, 2.2), easing: 'cubic-bezier(.3,.6,.5,1)', delay: rand(0, 200) });
+          const a = p.animate([{ transform: at(x0, cy, 'rotate(0)'), opacity: 1 }, { transform: at((x0 + x1) / 2, up, `rotate(${rand(180, 540)}deg)`), opacity: 1, offset: .3 }, { transform: at(x1, y1, `rotate(${rand(540, 1080)}deg)`), opacity: .9 }], { duration: ms * rand(1.4, 2.2), easing: 'cubic-bezier(.3,.6,.5,1)', delay: rand(0, 200), fill: 'backwards' }); // backwards: not parked in the top-left corner while it waits
           done(a, p);
         }
         break;

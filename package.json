@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.26.2",
+  "version": "1.26.3",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -16,6 +16,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.26.3": "Fix: confetti pieces no longer flash in the top-left corner before they fly.",
     "1.26.2": "Achievement list: The move styles now look clearly different even when the badge travels to the top corner: slide goes in a straight line, fly swoops in a wide spinning arc, hop bounces along, bubble wobbles, and float & drop stays on screen.",
     "1.26.1": "New Guide tab: the user guide inside the app, with contents and search. It always matches the version you have installed.",
     "1.26.0": "Big update: 🎯 Achievement hunt (pick achievements, live checklist overlay), 🏁 Session goal bar overlay, 💎 Legendary ultra-rare alert style, 🎥 OBS scene autopilot that returns to your scene after the time you set, BRB when idle and alert volume per scene, 🧪 Pre-stream check button and 💾 settings export / import on the Setup tab.",
