@@ -35,9 +35,19 @@ function newer(a, b) {
   return false;
 }
 
-async function get(url, binary) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'CheevoStudio-Updater', 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(60000) });
-  if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
+// A GitHub token (Setup → Updates) lets the app update from a private repository. With one, everything is read
+// through api.github.com (which accepts the token); the download link it hands out carries its own short-lived key.
+async function get(url, binary, token, raw) {
+  const headers = { 'User-Agent': 'CheevoStudio-Updater', 'Cache-Control': 'no-cache' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (raw) headers.Accept = 'application/vnd.github.raw';
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(60000) });
+  if (!res.ok) {
+    if (token && (res.status === 401 || res.status === 403)) throw new Error(`GitHub refused the token (${res.status}) — check it in Updates`);
+    if (token && res.status === 404) throw new Error('GitHub answered 404 — the token can’t see this repository');
+    if (!token && res.status === 404 && /github/.test(new URL(url).host)) throw new Error(`${new URL(url).host} answered 404 — if the repository is private, add a GitHub token below`);
+    throw new Error(`${new URL(url).host} answered ${res.status}`);
+  }
   return binary ? Buffer.from(await res.arrayBuffer()) : res.text();
 }
 
@@ -67,6 +77,7 @@ class Updater {
     this.opts = opts || {};
     this.status = { current: PKG().version, latest: null, message: '', available: false, checking: false, installing: false, error: null, lastCheck: null, restartNeeded: false, managedByGit: fs.existsSync(path.join(ROOT, '.git')) };
   }
+  token() { try { return String((this.opts.getToken && this.opts.getToken()) || '').trim(); } catch (e) { return ''; } }
   emit() { if (this.opts.onStatus) this.opts.onStatus(Object.assign({}, this.status)); }
 
   async check() {
@@ -76,11 +87,13 @@ class Updater {
       const src = source();
       // Ask GitHub for the newest commit first and read that exact commit's files: the plain branch file can be
       // cached for several minutes after a release. Falls back to the branch file if the API is unavailable.
+      const token = this.token();
       let commit = null;
-      try { commit = JSON.parse(await get(src.commitUrl)); } catch (e) { /* rate-limited or offline: use the branch file */ }
+      try { commit = JSON.parse(await get(src.commitUrl, false, token)); } catch (e) { if (token && /token/.test(e.message)) throw e; /* rate-limited or offline: use the branch file */ }
       const sha = commit && /^[0-9a-f]{40}$/.test(commit.sha || '') ? commit.sha : null;
-      const pkgUrl = sha && !process.env.CHEEVO_UPDATE_PACKAGE_URL ? `https://raw.githubusercontent.com/${src.repo}/${sha}/package.json` : src.packageUrl;
-      const remote = JSON.parse(await get(pkgUrl));
+      const remote = token && !process.env.CHEEVO_UPDATE_PACKAGE_URL
+        ? JSON.parse(await get(`https://api.github.com/repos/${src.repo}/contents/package.json?ref=${sha || src.branch}`, false, token, true))
+        : JSON.parse(await get(sha && !process.env.CHEEVO_UPDATE_PACKAGE_URL ? `https://raw.githubusercontent.com/${src.repo}/${sha}/package.json` : src.packageUrl));
       this.sha = sha;
       this.status.latest = remote.version;
       this.status.available = newer(remote.version, this.status.current);
@@ -100,8 +113,10 @@ class Updater {
     let copying = false;
     try {
       const src = source();
-      const tarUrl = this.sha && !process.env.CHEEVO_UPDATE_TARBALL_URL ? `https://codeload.github.com/${src.repo}/tar.gz/${this.sha}` : src.tarballUrl;
-      const files = untar(zlib.gunzipSync(await get(tarUrl, true)))
+      const token = this.token();
+      const tarUrl = token && !process.env.CHEEVO_UPDATE_TARBALL_URL ? `https://api.github.com/repos/${src.repo}/tarball/${this.sha || src.branch}`
+        : this.sha && !process.env.CHEEVO_UPDATE_TARBALL_URL ? `https://codeload.github.com/${src.repo}/tar.gz/${this.sha}` : src.tarballUrl;
+      const files = untar(zlib.gunzipSync(await get(tarUrl, true, token)))
         .map(f => ({ rel: f.name.split('/').slice(1).join('/'), data: f.data }))  // drop "cheevo-studio-only-main/"
         .filter(f => f.rel && !f.rel.includes('..') && !path.isAbsolute(f.rel));
       const byRel = new Map(files.map(f => [f.rel, f]));

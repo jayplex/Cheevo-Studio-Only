@@ -76,6 +76,11 @@
         <button id="btn-upd-apply" class="sm primary" hidden>Update now</button>
         <label class="check"><input id="upd-auto" type="checkbox"> Install updates automatically</label>
       </div>
+      <details class="upd-token" style="margin:10px 0 4px"><summary>🔑 GitHub token (only for a private repository)</summary>
+        <p class="hint" style="margin:6px 0">If the project's GitHub repository is private, the app needs a token to read it. On GitHub: your avatar → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>; under <b>Repository access</b> pick <b>Only select repositories</b> → <b>Cheevo-Studio-Only</b>, and under <b>Permissions → Repository permissions</b> set <b>Contents</b> to <b>Read-only</b>. Paste it here. It's kept only in config.json on this PC and never shown again or included in backups.</p>
+        <div class="row wrap"><input id="upd-token" type="password" placeholder="github_pat_…" autocomplete="off" style="flex:1;min-width:240px"><button id="btn-upd-token" class="sm primary">Save & check</button><button id="btn-upd-token-clear" class="sm">Remove token</button></div>
+        <div id="upd-token-state" class="hint" style="margin-top:4px"></div>
+      </details>
       <p class="hint">Updates come from the project's GitHub page. Your settings, uploaded media and stream labels are never touched, files that change are backed up in <code>.update-backup</code>, and automatic updates wait until no alert has played for a minute. Start the app with <b>start.bat</b> so it can restart itself after updating.</p>
     </div>
     <div class="card">

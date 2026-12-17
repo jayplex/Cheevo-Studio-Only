@@ -94,6 +94,9 @@
     $('#cfg-username').value = config.username || '';
     $('#cfg-apikey').value = config.apiKey || '';
     $('#upd-auto').checked = !config.updates || config.updates.auto !== false;
+    { const u = config.updates || {}, inp = $('#upd-token'); if (inp && document.activeElement !== inp) inp.value = u.token || '';
+      const st = $('#upd-token-state'); if (st) st.textContent = u.hasToken ? 'A token is saved.' : 'No token saved — updates are read from the public repository.';
+      const d = $('.upd-token'); if (d && u.hasToken && !d.dataset.seen) { d.open = true; d.dataset.seen = 1; } }
     const pmin = config.pollUnlock ? 10 : 30; $('#cfg-poll').min = pmin; $('#cfg-poll').value = Math.max(pmin, +config.pollSeconds || 30); $('#cfg-hardcore').checked = config.hardcoreOnly; $('#cfg-autostart').checked = config.autoStart; $('#cfg-subsets').checked = config.trackSubsets !== false;
   }
   $('#cfg-poll-l').ondblclick = async () => {
@@ -186,7 +189,15 @@
   }
   $('#btn-upd-check').onclick = () => api('/api/update/check', {}).catch(e => toast(e.message));
   $('#btn-upd-apply').onclick = () => { api('/api/update/apply', {}).catch(e => toast(e.message)); toast('Installing update…'); };
-  $('#upd-auto').onchange = e => { config.updates = { auto: e.target.checked }; api('/api/config', { updates: config.updates }).catch(er => toast(er.message)); };
+  $('#upd-auto').onchange = e => { config.updates = Object.assign({}, config.updates, { auto: e.target.checked }); api('/api/config', { updates: { auto: e.target.checked } }).catch(er => toast(er.message)); };
+  const saveToken = async t => {
+    try { const r = await api('/api/config', { updates: { token: t } }); if (r && r.config) config = r.config; else { config.updates = Object.assign({}, config.updates, { hasToken: !!t, token: t ? '••••••••' + t.slice(-4) : '' }); }
+      $('#upd-token').value = t ? '••••••••' + t.slice(-4) : ''; $('#upd-token-state').textContent = t ? 'Token saved — checking…' : 'Token removed.';
+      const s = await api('/api/update/check', {}); $('#upd-token-state').textContent = s.error ? s.error : t ? `Token works — the newest version is ${s.latest}.` : 'Token removed.';
+    } catch (er) { toast(er.message); }
+  };
+  $('#btn-upd-token').onclick = () => { const v = $('#upd-token').value.trim(); if (!v || v.startsWith('••')) return toast('Paste a token first'); saveToken(v); };
+  $('#btn-upd-token-clear').onclick = () => saveToken('');
   // Tell the person what just happened when this page comes back after an update.
   try {
     const was = sessionStorage.getItem('cheevo-version');

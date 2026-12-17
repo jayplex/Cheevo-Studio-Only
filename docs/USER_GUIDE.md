@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.25.3. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.25.4. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus and Media tabs, with no Twitch, chat or chatbot features. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -196,6 +196,7 @@ All URLs start with `http://localhost:4747`. In OBS: **Sources → + → Browser
 ## Updates and your files
 
 - **Updates** install from this edition's GitHub page (https://github.com/jayplex/cheevo-studio-only) with one click (Setup tab), or automatically if you leave that on. Your settings, media and stream labels are never touched by an update; files it replaces are backed up in `.update-backup/`.
+- **Private repository:** if this edition's GitHub repository is private, "Couldn't check for updates … 404" appears. Open **🔑 GitHub token** under Updates and paste a GitHub *fine-grained* token: on GitHub, avatar → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**, *Repository access* → **Only select repositories** → **Cheevo-Studio-Only**, *Permissions → Repository permissions* → **Contents: Read-only**. Click **Save & check**. The token is kept only in `config.json` on that PC and never shown again. Everyone who uses the app needs a token from an account that can see the repository.
 - **Your files** live next to the app: `config.json` (settings and your API key — keep it private), `media/` (your uploads), `stream-labels/` (text files for OBS).
 
 ---
@@ -214,6 +215,7 @@ All URLs start with `http://localhost:4747`. In OBS: **Sources → + → Browser
 
 The change list is shown on the Setup tab after each update.
 
+- **1.25.4** — Updates can come from a private GitHub repository: paste a read-only GitHub token under Setup → Updates → 🔑 GitHub token.
 - **1.25.3** — Keep the background option for alert animations; automatic background removal can be switched off.
 - **1.25.2** — Stop Cheevo Studio and other yes/no questions now ask inside the page (works in OBS docks and app browsers). Cleanup of leftover options from features this edition doesn't have.
 - **1.25.1** — The tracker-only edition: Setup, Themes, Alerts, Overlays, Focus and Media, with its own updates from https://github.com/jayplex/cheevo-studio-only. No Twitch, chat or chatbot.

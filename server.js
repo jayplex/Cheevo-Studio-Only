@@ -78,6 +78,7 @@ function publicConfig() {
   const c = JSON.parse(JSON.stringify(config));
   c.hasKey = !!config.apiKey;
   c.apiKey = config.apiKey ? '••••••••' + config.apiKey.slice(-4) : '';
+  if (c.updates) { c.updates.hasToken = !!c.updates.token; c.updates.token = c.updates.token ? '••••••••' + String(c.updates.token).slice(-4) : ''; } // the GitHub token never leaves the server
   return c;
 }
 
@@ -793,6 +794,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/config') {
         const credsChanged = (body.username !== undefined && body.username !== config.username) || (body.apiKey && !body.apiKey.startsWith('••'));
         if (body.apiKey && body.apiKey.startsWith('••')) delete body.apiKey;
+        if (body.updates) { delete body.updates.hasToken; if (typeof body.updates.token === 'string') { if (body.updates.token.startsWith('••')) delete body.updates.token; else body.updates.token = body.updates.token.trim(); } }
         const styles = body.alerts && Array.isArray(body.alerts.styles) ? body.alerts.styles.map(s => Defaults.makeStyle(s)) : null;
         Defaults.merge(config, body);
         if (styles) config.alerts.styles = styles;
@@ -891,7 +893,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 // ---------------------------------------------------------------- updates
-const updater = new Updater({ onStatus: s => broadcast('update', s) });
+const updater = new Updater({ onStatus: s => broadcast('update', s), getToken: () => (config.updates || {}).token || '' });
 // Launched from start.bat / start.sh, which start the app again when it exits with code 75.
 const LAUNCHER = !!process.env.CHEEVO_LAUNCHER;
 const BACKGROUND = !!process.env.CHEEVO_BACKGROUND;
