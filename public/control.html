@@ -17,6 +17,7 @@
     <button data-tab="overlays">Overlays</button>
     <button data-tab="focus">Focus</button>
     <button data-tab="library">Media</button>
+    <button data-tab="guide">Guide</button>
   </nav>
   <div class="status"><button id="btn-prestream" class="sm" title="Play one of every alert and overlay to check OBS before going live">🧪 Pre-stream check</button><span id="status-dot" class="dot"></span><span id="status-text">…</span>
     <button id="btn-start" class="primary sm">Start</button><button id="btn-stop" class="sm">Stop</button></div>
@@ -220,6 +221,7 @@
       <div id="library" class="library"></div>
     </div>
   </section>
+  <section id="tab-guide" class="tab"><div id="guide"></div></section>
 </main>
 
 <div id="toast"></div>
@@ -234,5 +236,6 @@
 <script src="/js/backup-ui.js"></script>
 <script src="/js/list-fx.js"></script>
 <script src="/js/switch-fx.js"></script>
+<script src="/js/guide-ui.js"></script>
 </body>
 </html>

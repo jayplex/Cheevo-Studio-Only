@@ -73,6 +73,7 @@
     if (b.dataset.tab === 'overlays') renderOverlayTab();
     if (b.dataset.tab === 'themes') renderThemes();
     if (b.dataset.tab === 'setup' && window.ObsUI) window.ObsUI.show();
+    if (b.dataset.tab === 'guide' && window.GuideUI) window.GuideUI.show();
     location.hash = b.dataset.tab;
   });
 

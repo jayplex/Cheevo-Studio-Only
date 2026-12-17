@@ -1,8 +1,8 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.26.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.26.1. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
-Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus and Media tabs, with no Twitch, chat or chatbot features. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
+Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
 ---
 
@@ -17,9 +17,10 @@ Cheevo Studio tracks your RetroAchievements progress while you play and turns it
 7. [Focus tab](#focus-tab)
 8. [Media tab](#media-tab)
 9. [Adding everything to OBS](#adding-everything-to-obs)
-10. [Updates and your files](#updates-and-your-files)
-11. [Troubleshooting](#troubleshooting)
-12. [What's new](#whats-new)
+10. [Stream tools: hunts, goals, OBS & more](#stream-tools-hunts-goals-obs--more)
+11. [Updates and your files](#updates-and-your-files)
+12. [Troubleshooting](#troubleshooting)
+13. [What's new](#whats-new)
 
 ---
 
@@ -43,12 +44,13 @@ The tabs along the top, left to right:
 
 | Tab | What it's for |
 |---|---|
-| **Setup** | Your RetroAchievements account, what's being tracked, game images, updates, stream labels |
+| **Setup** | Your RetroAchievements account, what's being tracked, game images, updates, stream labels, the pre-stream check, settings export / import and OBS |
 | **Themes** | One-click looks for every alert and overlay |
 | **Alerts** | Design the achievement unlock / beaten / mastery alerts |
 | **Overlays** | Style the data overlays (recent unlocks, achievement list, progress…) |
-| **Focus** | Choose the "current target" achievement |
+| **Focus** | Choose the "current target" achievement, the achievement hunt and the session goal |
 | **Media** | Your uploaded videos, images and sounds, and the ffmpeg installer |
+| **Guide** | This guide, inside the app — with contents and search. It always matches the version you have installed. |
 
 The dot at the top right shows whether tracking is running and which game it's tracking.
 
@@ -209,8 +211,8 @@ a game beaten, the game-switch animation on your data overlays and an achievemen
 **💾 Export settings** saves alert styles, overlays, theme, tracking options and LaunchBox settings to one file —
 never your RetroAchievements key or GitHub token, so it's safe to share. **📂 Import settings…** shows what would change,
 part by part, lets you untick parts, asks before applying, and saves a safety copy in the `backups` folder first.
-Your key and RetroAchievements username on this PC stay as they are. Files from the full Stream Station import too
-(the Twitch / chat / chatbot parts are skipped). Copy the `media` folder separately.
+Your key and RetroAchievements username on this PC stay as they are. Backups from the full edition of the app import too
+(settings this edition doesn't have are skipped). Copy the `media` folder separately.
 
 ### 🎯 Achievement hunt
 
@@ -277,6 +279,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.26.1** — A **Guide** tab: this guide inside the app, with contents and search, always matching your version.
 - **1.26.0** — Big update: 🎯 Achievement hunt (pick achievements, live checklist overlay), 🏁 Session goal bar overlay, 💎 Legendary ultra-rare alert style, 🎥 OBS scene autopilot that returns to your scene after the time you set, BRB when idle and alert volume per scene, 🧪 Pre-stream check button and 💾 settings export / import on the Setup tab.
 - **1.25.9** — Millisecond settings (Stay on screen, enter/exit durations, delays, sound timings…) have a box next to the slider where you can type milliseconds (8000) or seconds (8s, 1.5 sec, 1m) — it's converted to ms for you.
 - **1.25.8** — Alerts tab → Animation: **Stay on screen** now goes up to 60 seconds.
@@ -286,7 +289,7 @@ The change list is shown on the Setup tab after each update.
 - **1.25.4** — Updates can come from a private GitHub repository: paste a read-only GitHub token under Setup → Updates → 🔑 GitHub token.
 - **1.25.3** — Keep the background option for alert animations; automatic background removal can be switched off.
 - **1.25.2** — Stop Cheevo Studio and other yes/no questions now ask inside the page (works in OBS docks and app browsers). Cleanup of leftover options from features this edition doesn't have.
-- **1.25.1** — The tracker-only edition: Setup, Themes, Alerts, Overlays, Focus and Media, with its own updates from https://github.com/jayplex/cheevo-studio-only. No Twitch, chat or chatbot.
+- **1.25.1** — The tracker-only edition: Setup, Themes, Alerts, Overlays, Focus and Media, with its own updates from https://github.com/jayplex/cheevo-studio-only.
 - **1.20.5** — Game switch animations animate every badge in big sets.
 - **1.20.2** — Per-style 🔇 *Mute the animation's own sound* for achievement alerts.
 - **1.20.0** — ⚙ All overlays page with per-overlay overrides; the preview stays on screen.

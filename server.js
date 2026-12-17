@@ -924,6 +924,8 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/config') return sendJson(res, 200, publicConfig());
       if (req.method === 'GET' && p === '/api/state') return sendJson(res, 200, snapshot());
       if (req.method === 'GET' && p === '/api/obs') return sendJson(res, 200, obs.status());
+      // Guide tab: the guide that came with this version (docs/USER_GUIDE.md).
+      if (req.method === 'GET' && p === '/api/guide') { try { res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(path.join(ROOT, 'docs', 'USER_GUIDE.md'))); } catch (e) { return sendJson(res, 404, { error: 'Guide not found' }); } }
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
       if (req.method === 'GET' && p === '/api/prestream') return sendJson(res, 200, prestreamState());
