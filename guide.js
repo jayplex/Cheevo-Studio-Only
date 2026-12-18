@@ -230,18 +230,32 @@ class Guide {
   }
 
   // ---------------------------------------------------------------- what's on the overlay
-  state() { const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; delete settings.vgName; const g = this.game(); return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined, vgName: g && this.c.vgName ? this.c.vgName[g.id] || '' : '' }); } // big per-game lists stay on the server
+  // After a restart (an update): the map that was on screen for this game comes back. Kept per game in lastShown.
+  restoreShown() {
+    const g = this.game(); if (!g || this.restoredFor === g.id) return; this.restoredFor = g.id;
+    const L = (this.c.lastShown || {})[g.id];
+    if (L && L.url && !this.s.map) { this.s.map = { label: L.label || 'Map', url: L.url, source: L.source || '', credit: L.credit || '', src: this.imgUrl(L.url) }; this.s.visible = !!L.visible; this.hereFor(); }
+  }
+  rememberShown() {
+    const g = this.game(); if (!g) return;
+    const all = this.c.lastShown = (this.c.lastShown && typeof this.c.lastShown === 'object') ? this.c.lastShown : {};
+    const m = this.s.map, cur = all[g.id], next = m ? { label: m.label, url: m.url, source: m.source || '', credit: m.credit || '', visible: !!this.s.visible } : null;
+    if (JSON.stringify(cur || null) === JSON.stringify(next)) return;
+    if (next) { delete all[g.id]; all[g.id] = next; const ks = Object.keys(all); if (ks.length > 50) delete all[ks[0]]; } else delete all[g.id];
+    this.save();
+  }
+  state() { this.restoreShown(); const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; delete settings.vgName; delete settings.lastShown; const g = this.game(); return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined, vgName: g && this.c.vgName ? this.c.vgName[g.id] || '' : '' }); } // big per-game lists stay on the server
   emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); }
   show(map, opts) {
     opts = opts || {};
     if (map) { this.s.map = Object.assign({}, map, { src: this.imgUrl(map.url) }); if (!opts.keepView) this.s.view = { x: 50, y: 50, zoom: 1 }; if (!opts.keepPins) this.s.pins = []; this.hereFor(); }
     if (!this.s.map && !this.s.guide && !this.s.steps) throw new Error('Nothing to show yet — find a map first.');
-    this.s.visible = true; this.emit();
+    this.s.visible = true; this.emit(); this.rememberShown();
     clearTimeout(this.hideT); const sec = +this.c.showSec || 0; if (sec > 0 && !opts.stay) this.hideT = setTimeout(() => this.hide(), sec * 1000);
     if (map) this.img(map.url).catch(e => this.note(`couldn’t load “${map.label}”: ${e.message}`)); // warm the cache
     return this.state();
   }
-  hide() { clearTimeout(this.hideT); this.s.visible = false; this.emit(); }
+  hide() { clearTimeout(this.hideT); this.s.visible = false; this.emit(); this.rememberShown(); }
   async showQuery(q) {
     const res = await this.find(q); if (!res.length) throw new Error(q ? `No map matching “${q}” for ${(this.game() || {}).title || 'this game'}.` : `No maps found for ${(this.game() || {}).title || 'this game'}.`);
     this.s.results = res.slice(0, 60); this.s.index = 0; this.s.followed = '';
