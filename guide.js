@@ -191,7 +191,7 @@ class Guide {
       if (!label) label = file.replace(/\.[a-z]+$/i, '').replace(/^[^-]*-/, '').replace(/[-_]+/g, ' ');
       out.push({ label: label.replace(/\s+\d+\s*x\s*\d+.*$/, '').trim(), url: k.href, source: 'VGMaps', credit: 'map: VGMaps.com' });
     }
-    return dedupe(out);
+    return nameGroups(dedupe(out));
   }
   // Pictures on any web page (a wiki or guide page with maps), biggest-looking first.
   async pageMaps(url) {
@@ -455,6 +455,23 @@ function pickSource(list) {
 }
 const clamp = v => Math.round(Math.max(0, Math.min(100, +v)) * 10) / 10;
 function abs(u, base) { try { return new URL(decode(u), base).href; } catch (e) { return u; } }
+// Maps with the same name in one game (Zelda's First and Second Quest both have "Level-1"): the part of the file name between
+// the game and the map name tells them apart ("LegendOfZelda-SecondQuest-Level-1.png" -> "Level-1 (Second Quest)").
+function nameGroups(list) {
+  const count = new Map(); for (const m of list) count.set(m.label, (count.get(m.label) || 0) + 1);
+  const words = t => t.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const squashed = t => String(t).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
+  for (const m of list) {
+    if ((count.get(m.label) || 0) < 2) continue;
+    const parts = decodeURIComponent(String(m.url).split('/').pop() || '').replace(/\.[a-z]+$/i, '').split('-');
+    const lab = String(m.label).toLowerCase().replace(/[^a-z0-9]/g, ''), labBase = squashed(m.label);
+    let end = parts.length; // the last parts that spell the map's name
+    for (let k = parts.length - 1; k > 0; k--) { const tail = parts.slice(k).join('').toLowerCase().replace(/[^a-z0-9]/g, ''); if (tail === lab || tail === labBase || (labBase && tail.startsWith(labBase))) { end = k; break; } }
+    const group = words(parts.slice(1, end).join('-'));
+    if (group && group.length <= 40) m.label = `${m.label} (${group})`;
+  }
+  return list;
+}
 function dedupe(l) { const seen = new Set(); return l.filter(m => { if (seen.has(m.url)) return false; seen.add(m.url); return true; }); }
 // Best matches first: every asked word in the label, then some words; own maps first on a tie.
 function rank(list, q) {
@@ -464,7 +481,7 @@ function rank(list, q) {
   return list.map(m => [score(m), m]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 
-Guide.titleVariants = titleVariants; Guide.matchPresence = matchPresence; Guide.DEFAULTS = DEFAULTS; Guide.pickSource = pickSource; Guide.rank = rank;
+Guide.titleVariants = titleVariants; Guide.matchPresence = matchPresence; Guide.nameGroups = nameGroups; Guide.DEFAULTS = DEFAULTS; Guide.pickSource = pickSource; Guide.rank = rank;
 require('./map-heat.js')(Guide); // 💀🏆 deaths & unlocks marked on the map (map-heat.js)
 require('./map-target.js')(Guide); // 🎯 target pin · ➰ the way there · ⚠️ missable alarm (map-target.js)
 require('./map-stitch.js')(Guide); // 🧩 build your own map while you play (map-stitch.js)
