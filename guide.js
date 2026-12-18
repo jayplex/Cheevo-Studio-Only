@@ -35,6 +35,11 @@ function matchPresence(maps, text) {
     if (/\(|in.?game|enem/i.test(label)) score -= 20; // “Plant Man (Enemies)” after “Plant Man”
     if (!best || score > best.score) best = { m, score };
   }
+  if (!best && /\b(overworld|over world|world map|field|outside)\b/i.test(String(text || ''))) { // “Overworld” and the map is called “Hyrule”
+    const isPart = l => /\d|level|dungeon|stage|castle|cave|room|boss|warp|items?|detail|unmarked|interior|underworld|tower|palace|temple|labyrinth|enemies|second|2nd|third/i.test(l);
+    const main = maps.find(m => !isPart(String(m.label || '')) && /first quest|1st/i.test(String(m.label || ''))) || maps.find(m => !isPart(String(m.label || '')));
+    if (main) return main;
+  }
   return best ? best.m : null;
 }
 const ALIASES = [['dragon quest', 'dragon warrior'], ['rockman', 'mega man'], ['rock man', 'mega man'], ['akumajou dracula', 'castlevania'], ['akumajo dracula', 'castlevania'],
@@ -461,8 +466,10 @@ function nameGroups(list) {
   const count = new Map(); for (const m of list) count.set(m.label, (count.get(m.label) || 0) + 1);
   const words = t => t.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
   const squashed = t => String(t).toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
+  const groupOf = m => { const parts = decodeURIComponent(String(m.url).split('/').pop() || '').replace(/\.[a-z]+$/i, '').split('-'); return parts.length > 2 ? parts[1] : ''; };
+  const groups = new Set(list.map(groupOf).filter(g => /^(first|second|third|1st|2nd|3rd|master|hero|original|remix|normal|hard|expert)?\s*(quest|mode|loop|playthrough)$/i.test(words(g))));
   for (const m of list) {
-    if ((count.get(m.label) || 0) < 2) continue;
+    if ((count.get(m.label) || 0) < 2 && !(groups.size >= 2 && groups.has(groupOf(m)))) continue;
     const parts = decodeURIComponent(String(m.url).split('/').pop() || '').replace(/\.[a-z]+$/i, '').split('-');
     const lab = String(m.label).toLowerCase().replace(/[^a-z0-9]/g, ''), labBase = squashed(m.label);
     let end = parts.length; // the last parts that spell the map's name

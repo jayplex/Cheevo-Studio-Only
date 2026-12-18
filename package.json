@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.31.3",
+  "version": "1.31.4",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.31.4": "🗺️ Games with First / Second Quest maps (The Legend of Zelda) show the quest on every map, and Rich Presence saying “Overworld” brings up the game's main map (Hyrule).",
     "1.31.3": "Fix: 🗺️ maps with the same name in one game are told apart — The Legend of Zelda's First and Second Quest maps now read “Level-1 (First Quest)” and “Level-1 (Second Quest)”.",
     "1.31.2": "🗺️ The map's zoom is remembered: it stays the same when the map switches (Rich Presence, the AI or picture matching) and after the app restarts.",
     "1.31.1": "Fix: 📍 checking your picture against all of a game's maps now also leaves out a status bar (Castlevania's SCORE/PLAYER/ENEMY), so the right map is found.",
