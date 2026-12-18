@@ -154,3 +154,10 @@ test('a status bar on the game screen (not on the map) is found and left out by 
   assert.ok(r.ok, JSON.stringify(r)); assert.ok(r.conf > plain.conf); assert.ok(r.hud && r.hud.t > 0); assert.ok(m.hud && m.hud.key === 'k');
   const r2 = ML.locateGame(M, f(), { console: 'SNES/Super Famicom', mapKey: 'k' }, m); assert.ok(r2.ok); assert.deepStrictEqual(r2.hud, r.hud);
 });
+
+test('the all-maps check also leaves out a status bar (Castlevania-style) to find the right map', () => {
+  const other = OBSMock.makeMap(7), O = new ML.MapIndex(rgbGray(other), 1), small = new Map([['A', M], ['B', O]]);
+  const f = rgbGray(OBSMock.shot(other, { x: 300, y: 200, width: 320, hud: 48 }));
+  const r = ML.scanAll(small, ['A', 'B'], f, { console: 'SNES/Super Famicom' }, {});
+  assert.strictEqual(r[0].key, 'B'); assert.ok(r[0].ok, JSON.stringify(r[0]));
+});

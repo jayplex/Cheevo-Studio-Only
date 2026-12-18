@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.31.0",
+  "version": "1.31.1",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.31.1": "Fix: 📍 checking your picture against all of a game's maps now also leaves out a status bar (Castlevania's SCORE/PLAYER/ENEMY), so the right map is found.",
     "1.31.0": "New on the 🗺️ map: 🎯 a target pin with ➰ a route to it, ⚠️ a missable alarm when you enter an area, 💀🏆 unlocks (and deaths you mark) on the map, and 🧩 build your own map while you play.",
     "1.30.1": "Fix: 🗺️ switching games kept the last game's map and map list (DuckTales showed Mega Man 6's Plant Man). A new game now starts clean, brings back its own saved map, and — with no map up yet — finds its map from your game picture. Maps like “Amazon” and “Amazon (Full)” count as one place. 📍 A status bar on the game screen (score, health, time — not on the map) is now found and left out by itself, so games like DuckTales are pinned.",
     "1.30.0": "📍 Finds the right map even when Rich Presence doesn't say where you are: when your game picture isn't on the map on screen a few times in a row, it's checked against all of this game's maps, and the one it's on comes up with your pin (a map you picked yourself is left alone). Setting: 📍 You are here → 🔁 Check all of this game's maps.",

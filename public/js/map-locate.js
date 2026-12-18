@@ -261,7 +261,18 @@
   function scanAll(small, keys, frame, o, m) {
     o = Object.assign({}, o || {}, { last: null }); if (m) motionUpdate(m, frame);
     const A = gameArea(frame, o, m), whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h, out = [];
-    for (const k of keys) { const I = small.get(k); if (!I) continue; const r = locate(I, frame, Object.assign({}, o, { box: whole ? null : A })); out.push({ key: k, ok: r.ok, conf: r.conf || 0, x: r.x, y: r.y }); }
+    const manual = +o.ignoreTop || +o.ignoreBottom, box = whole ? null : A;
+    const strips = manual ? [null] : [m && m.hud ? [m.hud.t, m.hud.b] : null, [0.15, 0], [0.22, 0], [0, 0.18]].filter((v, i, a) => i === 0 || !a[0] || v[0] !== a[0][0] || v[1] !== a[0][1]);
+    const best = {};
+    for (const st of strips) { // without a status bar first; if nothing is sure, with the usual status-bar strips left out
+      for (const k of keys) {
+        const I = small.get(k); if (!I) continue;
+        const r = locate(I, frame, Object.assign({}, o, { box }, st ? { ignoreTop: st[0], ignoreBottom: st[1] } : {}));
+        if (!best[k] || (r.conf || 0) > best[k].conf) best[k] = { key: k, ok: r.ok, conf: r.conf || 0, x: r.x, y: r.y, hud: st ? { t: st[0], b: st[1] } : null };
+      }
+      if (Object.values(best).some(b => b.ok && b.conf >= 0.7)) break;
+    }
+    out.push(...Object.values(best));
     return out.sort((a, b) => b.conf - a.conf);
   }
   function serve(scope) {
