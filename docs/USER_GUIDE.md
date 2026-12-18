@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.28.2. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.28.3. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -303,6 +303,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.28.3** — 🗺️ fixed: maps listed with a region tag (Final Fantasy V (J)) or two names are found.
 - **1.28.2** — 🗺️ fixed: maps of popular games on VGMaps (like Dragon Warrior) are found again.
 - **1.28.1** — 🗺️ maps are found for games listed under another region's name (Dragon Quest → Dragon Warrior).
 - **1.28.0** — 📍 You are here: the map shows where you are in 2D games, found from your OBS game picture.

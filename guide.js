@@ -160,13 +160,13 @@ class Guide {
         if (h && k.v.length < 160) {
           let name = h[1];
           if (!name) for (let j = i - 1; j >= 0 && j > i - 3; j--) if (toks[j].t === 'text') { name = toks[j].v; break; } // “<b>Dragon Warrior</b> Maps ©”
-          if (name) cur = norm(name).replace(/^the /, '');
+          if (name) cur = name.split(/\s+\/\s+/).map(n => norm(n.replace(/\s*\((?:j|e|u|eu|us|jp|jpn|europe|japan|usa|ntsc|pal|beta|proto|prototype|hack|unl|unlicensed)\)/gi, '')).replace(/^the /, '').replace(/\s/g, '')).filter(Boolean); // “Final Fantasy V (J)”, “Final Fantasy III / Final Fantasy VI”
         }
         continue;
       }
       if (k.t !== 'img') continue;
       const file = decodeURIComponent(k.href.split('/').pop() || ''), fsq = file.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const inSection = cur && wantSq.includes(cur.replace(/\s/g, ''));
+      const inSection = cur && cur.some(c => wantSq.includes(c));
       if (!inSection && !(first.length >= 5 && fsq.startsWith(first) && /^[^a-z0-9]/.test(file.toLowerCase().replace(/[^a-z0-9_ -]/g, '').slice(first.length) || '-'))) continue; // “SuperMetroid-…” but not “SuperMetroid2-…”
       let label = k.text && !/^\d+\s*x\s*\d+/.test(k.text) ? k.text : '';
       if (!label) { for (let j = i - 1; j >= 0 && j > i - 4; j--) if (toks[j].t === 'text' && !/^\d|kB|MB|PNG|GIF|ripped/i.test(toks[j].v)) { label = toks[j].v; break; } }
