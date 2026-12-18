@@ -27,7 +27,7 @@
     ctl.insertAdjacentHTML('beforeend', `<div class="row wrap">
         <button class="sm primary" data-a="show">👁 Show</button><button class="sm" data-a="hide">🙈 Hide</button>
         <button class="sm" data-a="prev">◀ Previous map</button><button class="sm" data-a="next">Next map ▶</button>
-        <label class="mgui-zoom">Zoom <input type="range" min="1" max="8" step="0.25" id="mg-zoom"></label><button class="sm" data-a="fit">⤢ Whole map</button></div>
+        <label class="mgui-zoom">Zoom <input type="range" min="1" max="8" step="0.25" id="mg-zoom"></label><button class="sm" data-a="fit">⤢ Whole map</button><button class="sm" id="mg-hme2" title="Opens the map big — click the room you're in">📍 I'm here</button></div>
       <div class="row wrap mgui-pinbar"><label class="check"><input type="radio" name="mg-mode" value="view" ${mode === 'view' ? 'checked' : ''}> 🎯 Click moves the view</label>
         <label class="check"><input type="radio" name="mg-mode" value="pin" ${mode === 'pin' ? 'checked' : ''}> 📍 Click drops a pin</label>
         <select id="mg-kind"><option value="here">🔴 You are here</option><option value="goal">⭐ Go here</option><option value="note">🔵 Note</option><option value="danger">🟠 Careful</option></select>
@@ -84,7 +84,7 @@
       { p: 'trail', l: 'Trail of where I’ve been', t: 'checkbox' }, { p: 'trailLen', l: 'Trail length (spots)', t: 'number', min: 2, max: 60 },
       { p: 'follow', l: 'Keep me in view (the map pans along)', t: 'checkbox' }, { p: 'screens', l: 'How much to show around me (game screens wide)', t: 'number', min: 1.5, max: 20, step: 0.5 },
       { p: 'searching', l: 'Show “📍 searching…” while I’m not found', t: 'checkbox' }], HC));
-    hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><button class="sm" id="mg-hme" title="Then click your spot on the map preview above">📍 I'm here — click my spot</button><button class="sm primary" id="mg-htest">📸 Test now</button><button class="sm" id="mg-hforget">🗑 Forget my spot on this map</button><span class="hint">Tip: a status bar (hearts, energy) that isn’t part of the map? Set its size above so it’s left out.</span></div>
+    hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><button class="sm" id="mg-hme" title="Opens the map big — click the room you're in">📍 I'm here — click my spot</button><button class="sm primary" id="mg-htest">📸 Test now</button><button class="sm" id="mg-hforget">🗑 Forget my spot on this map</button><span class="hint">Tip: a status bar (hearts, energy) that isn’t part of the map? Set its size above so it’s left out.</span></div>
       <div class="mgui-htest hint"></div>`);
     $('#mg-hnat', hc).onchange = e => { if (e.target.value === 'custom') return; const [w, h] = e.target.value.split('x').map(Number); HC.nativeW = w; HC.nativeH = h; save(); form(box, U, onEdit); };
     $('#mg-hsrc', hc).onchange = e => { HC.source = e.target.value; save(); };
@@ -94,7 +94,17 @@
       $('.mgui-hsrc', hc).textContent = r.error ? '⚠ ' + r.error : '';
     }).catch(() => {});
     $('#mg-hforget', hc).onclick = () => run(() => api('here-forget'), 'Forgot your spot on this map');
-    $('#mg-hme', hc).onclick = () => { window.__mgSetMe = true; U.toast('📍 Now click your spot on the map preview'); };
+    // 📍 I'm here: opens the map big in a window of its own, so the spot is one click away (no scrolling back up)
+    const pickSpot = () => {
+      if (!S || !S.map) return U.toast('Show a map first.');
+      const bg = document.createElement('div'); bg.className = 'mgui-pick';
+      bg.innerHTML = `<div class="mgui-pick-box"><div class="mgui-pick-head"><b>📍 Click the room / spot you're in right now</b><span class="hint">${esc(S.map.label || '')}</span><button class="sm" data-x>✕ Cancel</button></div><div class="mgui-pick-wrap"><img alt="" src="${esc(S.map.src)}">${here && here.x != null && here.map === S.map.url ? `<i style="left:${here.x}%;top:${here.y}%" title="Where the app thinks you are now"></i>` : ''}</div><div class="hint">The marker then follows you from room to room. Esc cancels.</div></div>`;
+      const close = () => { bg.remove(); document.removeEventListener('keydown', esc_); }, esc_ = e => { if (e.key === 'Escape') close(); };
+      bg.onclick = e => { if (e.target === bg || e.target.closest('[data-x]')) close(); };
+      $('img', bg).onclick = e => { const r = e.target.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * 1000) / 10, y = Math.round((e.clientY - r.top) / r.height * 1000) / 10; close(); run(() => api('here-set', { x, y }), '📍 Got it — following you from there'); };
+      document.addEventListener('keydown', esc_); document.body.appendChild(bg);
+    };
+    $('#mg-hme', hc).onclick = pickSpot; $('#mg-hme2', ctl).onclick = pickSpot;
     $('#mg-htest', hc).onclick = async () => {
       const out = $('.mgui-htest', hc); out.textContent = '📸 Taking a picture of the game…';
       try {

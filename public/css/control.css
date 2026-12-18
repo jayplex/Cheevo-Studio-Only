@@ -311,3 +311,11 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
 
 /* 📍 Test now: the game area found in the capture */
 .mgui-hpic{position:relative;display:inline-block;line-height:0;overflow:hidden}.mgui-harea{position:absolute;display:none;border:2px solid #39ff7a;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+
+/* 📍 I'm here — the big map to click */
+.mgui-pick { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; }
+.mgui-pick-box { background: #161a26; border-radius: 10px; padding: 12px; max-width: 96vw; max-height: 96vh; display: flex; flex-direction: column; gap: 8px; }
+.mgui-pick-head { display: flex; gap: 10px; align-items: center; } .mgui-pick-head button { margin-left: auto; }
+.mgui-pick-wrap { position: relative; align-self: center; line-height: 0; }
+.mgui-pick-wrap img { display: block; max-width: 92vw; max-height: 82vh; image-rendering: pixelated; cursor: crosshair; }
+.mgui-pick-wrap i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #ff4f6b; border: 2px solid #fff; opacity: .6; pointer-events: none; }

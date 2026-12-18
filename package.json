@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.31.5",
+  "version": "1.31.6",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.31.6": "📍 “I'm here” now opens the map big in its own window — click the room you're in and the marker follows you from there. There's also a 📍 I'm here button right by the map preview (On screen now).",
     "1.31.5": "📍 Look-alike rooms (Zelda dungeons): when your screen matches several rooms equally well, the pin no longer jumps to one of them — it stays where you were (or shows a faded “?” guess). New “📍 I'm here — click my spot” button: click it, then your room on the map preview, and the pin follows you room to room from there.",
     "1.31.4": "🗺️ Games with First / Second Quest maps (The Legend of Zelda) show the quest on every map, and Rich Presence saying “Overworld” brings up the game's main map (Hyrule).",
     "1.31.3": "Fix: 🗺️ maps with the same name in one game are told apart — The Legend of Zelda's First and Second Quest maps now read “Level-1 (First Quest)” and “Level-1 (Second Quest)”.",
