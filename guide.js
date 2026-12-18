@@ -133,9 +133,11 @@ class Guide {
   }
   // Links and text of an HTML page, in order: [{ t: 'text', v } | { t: 'img', href, text }].
   tokens(html, base) {
-    const out = [], re = /<a\b[^>]*href\s*=\s*["']?([^"'\s>]+)["']?[^>]*>([\s\S]*?)<\/a>|<img\b[^>]*src\s*=\s*["']?([^"'\s>]+)["']?[^>]*>|<[^>]+>|([^<]+)/gi;
-    let m;
-    while ((m = re.exec(html))) {
+    // A quoted address keeps everything up to its own closing quote — VGMaps' “LegendOfZelda-Link'sAwakeningDX-Koholint.png”
+    const out = [], re = /<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>|<img\b[^>]*?src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>|<[^>]+>|([^<]+)/gi;
+    let r;
+    while ((r = re.exec(html))) {
+      const m = [r[0], r[1] || r[2] || r[3], r[4], r[5] || r[6] || r[7], r[8]];
       if (m[1]) { const href = abs(m[1], base), text = decode(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim(); if (/\.(png|gif|jpe?g|webp)(\?|$)/i.test(href)) out.push({ t: 'img', href, text }); else if (text) out.push({ t: 'text', v: text, href }); }
       else if (m[3]) out.push({ t: 'pic', href: abs(m[3], base) });
       else if (m[4]) { const v = decode(m[4]).replace(/\s+/g, ' ').trim(); if (v) out.push({ t: 'text', v }); }

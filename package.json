@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.33.2",
+  "version": "1.33.3",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.33.3": "🗺️ Maps with an apostrophe in their file name are found again (Link’s Awakening, Kirby’s…, Yoshi’s… — the link was cut off at the apostrophe).",
     "1.33.2": "🗺️ Game Boy and Game Boy Color games find their maps again (VGMaps keeps them in one folder, GB-GBC — the app was asking for a folder that doesn’t exist).",
     "1.33.1": "📏 Current target overlay: Auto-size (on) — the badge and text grow or shrink together to fill the panel, so short titles get big and long descriptions fit; adjusts to the OBS source size. Setting: How much of the panel to fill.",
     "1.33.0": "📐 Canvas size for every overlay: a picker at the top of each overlay’s settings (1920 × 1080, 1440p, 4K, 720p, vertical or your own size) — the preview and the OBS size follow it. ⚙ All overlays → 📐 Apply to all sets every overlay at once.",
