@@ -1023,6 +1023,7 @@ const server = http.createServer(async (req, res) => {
           if (w.startsWith('target-')) return sendJson(res, 200, await G.targetApi(w, body)); // 🎯 target pin / ⚠️ missable alarm (map-target.js)
           if (w === 'here') return sendJson(res, 200, G.report(body)); // 📍 what the page found
           if (w === 'here-test') return sendJson(res, 200, await G.frame('test', 'test', true));
+          if (w === 'here-set') return sendJson(res, 200, G.setHere(+body.x, +body.y)); // 📍 I'm here (clicked on the preview)
           if (w === 'here-forget') { G.forgetHere(); return sendJson(res, 200, { ok: true }); }
           if (w === 'name') { const g = G.game(); if (!g) throw new Error('No game is being tracked.'); if (String(body.name || '').trim()) G.rememberName(g, String(body.name)); else G.forgetName(g); G.emit(); return sendJson(res, 200, { ok: true }); }
           if (w === 'test-follow') { G.lastPresence = ''; await G.onPresence(String(body.text || '')); return sendJson(res, 200, { map: G.s.map, followed: G.s.followed }); }

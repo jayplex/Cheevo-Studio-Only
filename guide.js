@@ -354,6 +354,9 @@ class Guide {
     r = r || {}; const L = this.c.here, url = this.s.map && this.s.map.url;
     if (!url || r.map !== url) return { ok: false, stale: true }; // the map changed while it was looking
     const H = this.hereState(); let ok = !!r.ok && isFinite(+r.x) && isFinite(+r.y) && +r.conf >= (+L.minConf || 0);
+    // look-alike rooms (Zelda dungeons): the matcher found several equally good spots and wasn't following you from a known
+    // spot — don't jump to one of them; with no spot yet, show the guess faded (“?”)
+    if (ok && r.ambiguous && !r.near && !r.manual) { if (H.x == null) { r = Object.assign({}, r, { held: true }); H.x = clamp(r.x); H.y = clamp(r.y); H.lost = true; } else r = Object.assign({}, r, { held: true }); ok = false; }
     // a far jump that isn't very sure has to be seen twice in a row before the pin moves (a look-alike room elsewhere)
     if (ok && !H.lost && H.x != null && +r.conf < 0.85) {
       const far = Math.abs(+r.x - H.x) > Math.max(3, (+(r.rect || {}).w || 3) * 2) || Math.abs(+r.y - H.y) > Math.max(3, (+(r.rect || {}).h || 3) * 2);
@@ -376,6 +379,17 @@ class Guide {
     const all = this.c.herePos[g.id] = this.c.herePos[g.id] || {};
     delete all[H.map]; all[H.map] = Object.assign({ x: H.x, y: H.y, rect: H.rect }, H.hint || {}); const ks = Object.keys(all); if (ks.length > 100) delete all[ks[0]];
     if (Date.now() - this.posSavedAt > 30000) { this.posSavedAt = Date.now(); this.save(); }
+  }
+  // 📍 “I'm here”: you clicked your spot on the map preview — the matcher follows you from there (x, y in % of the map)
+  setHere(x, y) {
+    const url = this.s.map && this.s.map.url; if (!url) throw new Error('Show a map first.');
+    const H = this.hereState(), hint = H.hint || {};
+    H.x = clamp(x); H.y = clamp(y); H.lost = false; H.conf = 1; H.at = Date.now(); H.ai = false; H.manual = true; H.rect = null;
+    H.hint = { tw: hint.tw || 0, th: hint.th || 0, manualX: H.x, manualY: H.y }; // the page turns this into map pixels (it knows the map's size)
+    H.trail = (H.trail || []).concat([{ x: H.x, y: H.y }]).slice(-Math.max(1, Math.min(60, +this.c.here.trailLen || 15)));
+    this.fails = 0; this.jumpWait = null; this.lastPinnedAt = Date.now();
+    delete H.avatar; this.s.here = H; this.emitHere(); this.rememberHere(H);
+    return this.hereState();
   }
   forgetHere() { const g = this.game(), url = this.s.map && this.s.map.url; if (g && url && this.c.herePos[g.id]) { delete this.c.herePos[g.id][url]; this.save(); } this.hereFor(); this.emitHere(); }
 

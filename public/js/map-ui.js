@@ -84,7 +84,7 @@
       { p: 'trail', l: 'Trail of where I’ve been', t: 'checkbox' }, { p: 'trailLen', l: 'Trail length (spots)', t: 'number', min: 2, max: 60 },
       { p: 'follow', l: 'Keep me in view (the map pans along)', t: 'checkbox' }, { p: 'screens', l: 'How much to show around me (game screens wide)', t: 'number', min: 1.5, max: 20, step: 0.5 },
       { p: 'searching', l: 'Show “📍 searching…” while I’m not found', t: 'checkbox' }], HC));
-    hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><button class="sm primary" id="mg-htest">📸 Test now</button><button class="sm" id="mg-hforget">🗑 Forget my spot on this map</button><span class="hint">Tip: a status bar (hearts, energy) that isn’t part of the map? Set its size above so it’s left out.</span></div>
+    hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><button class="sm" id="mg-hme" title="Then click your spot on the map preview above">📍 I'm here — click my spot</button><button class="sm primary" id="mg-htest">📸 Test now</button><button class="sm" id="mg-hforget">🗑 Forget my spot on this map</button><span class="hint">Tip: a status bar (hearts, energy) that isn’t part of the map? Set its size above so it’s left out.</span></div>
       <div class="mgui-htest hint"></div>`);
     $('#mg-hnat', hc).onchange = e => { if (e.target.value === 'custom') return; const [w, h] = e.target.value.split('x').map(Number); HC.nativeW = w; HC.nativeH = h; save(); form(box, U, onEdit); };
     $('#mg-hsrc', hc).onchange = e => { HC.source = e.target.value; save(); };
@@ -94,6 +94,7 @@
       $('.mgui-hsrc', hc).textContent = r.error ? '⚠ ' + r.error : '';
     }).catch(() => {});
     $('#mg-hforget', hc).onclick = () => run(() => api('here-forget'), 'Forgot your spot on this map');
+    $('#mg-hme', hc).onclick = () => { window.__mgSetMe = true; U.toast('📍 Now click your spot on the map preview'); };
     $('#mg-htest', hc).onclick = async () => {
       const out = $('.mgui-htest', hc); out.textContent = '📸 Taking a picture of the game…';
       try {
@@ -200,6 +201,7 @@
     }
     function onMapClick(e) {
       const r = e.target.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * 1000) / 10, y = Math.round((e.clientY - r.top) / r.height * 1000) / 10;
+      if (window.__mgSetMe) { window.__mgSetMe = false; run(() => api('here-set', { x, y }), '📍 Got it — following you from there'); return; } // 📍 I'm here
       if (window.MapTargetUI && MapTargetUI.click(x, y)) return; // ✋ placing the 🎯 pin
       if (mode === 'pin') { const l = (S.pins || []).slice(); if (pinKind === 'here') for (let i = l.length - 1; i >= 0; i--) if (l[i].kind === 'here') l.splice(i, 1); l.push({ x, y, kind: pinKind, label: $('#mg-plabel', ctl).value.trim() }); run(() => api('pins', { pins: l })); }
       else run(() => api('view', { x, y, zoom: Math.max(2, +((S.view || {}).zoom) || 1) }));

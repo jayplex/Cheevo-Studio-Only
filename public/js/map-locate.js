@@ -323,6 +323,7 @@
     this.loading = loadImage(src).then(im => {
       const W = im.naturalWidth, H = im.naturalHeight, s = Math.min(1, Math.sqrt(MAXPX / (W * H))), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
       const g = gray(pixels(im, w, h), w, h, true);
+      this.nat = { w: W, h: H };
       return this.call({ type: 'map', key: src, map: g, scale: w / W, natW: W, natH: H }, [g.d.buffer]).then(() => ({ w: W, h: H }));
     });
     this.loading.catch(() => { if (this.key === src) { this.key = ''; this.loading = null; } });
@@ -367,6 +368,10 @@
   Client.prototype.find = async function (frame, opts) {
     if (!this.loading) throw new Error('no map');
     const key = this.key; await this.loading;
+    if (opts && opts.last && opts.last.manualX != null && this.nat) { // 📍 “I'm here”: the clicked spot, in map pixels, so the search starts there
+      const L0 = opts.last; opts = Object.assign({}, opts, { last: { cx: L0.manualX / 100 * this.nat.w, cy: L0.manualY / 100 * this.nat.h, tw: +L0.tw || 0, th: +L0.th || 0 } });
+      if (!opts.last.tw) { const n = (NATIVE[String(opts.console || '').toLowerCase()] || [256, 224]); opts.last.tw = n[0]; opts.last.th = n[1]; }
+    }
     const im = await loadImage(/^data:/.test(frame) ? frame : 'data:image/png;base64,' + frame), w = im.naturalWidth, h = im.naturalHeight;
     const g = gray(pixels(im, w, h), w, h);
     const r = await this.call({ type: 'find', key, frame: g, opts }, [g.d.buffer]);
