@@ -19,6 +19,24 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const norm = s => String(s || '').toLowerCase().replace(/&amp;/g, '&').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const squash = s => norm(s).replace(/^the /, '').replace(/\s/g, '');
 // Games that map sites list under another region's name: [RetroAchievements words, other name].
+// Which of the game's maps Rich Presence names: every telling word of the map's label must be in the presence text
+// (“Knight Man” ← “In Knight's Capital of Science”; “Norfair” ← “Samus is in Norfair”). Plain maps before “(Enemies)” copies.
+const GENERIC = /^(map|maps|in|game|ingame|full|the|of|and|man|woman|stage|level|world|zone|area|act|part|round|room|rooms|dungeon|floor|enemies|enemy|items|item|with|overworld|section|areas|levels|stages|\d+)$/;
+function matchPresence(maps, text) {
+  const n = ' ' + norm(String(text || '').replace(/'s\b/gi, '')) + ' ';
+  let best = null;
+  for (const m of maps) {
+    const label = String(m.label || ''), plain = norm(label.replace(/\([^)]*\)/g, ' '));
+    if (!plain) continue;
+    let ok = false, score = 0;
+    if (plain.length >= 3 && n.includes(' ' + plain + ' ')) { ok = true; score = 100 + plain.length; } // the whole label
+    else { const words = plain.split(' ').filter(w => w.length >= 3 && !GENERIC.test(w)); if (words.length && words.every(w => n.includes(' ' + w + ' '))) { ok = true; score = 50 + words.join('').length; } }
+    if (!ok) continue;
+    if (/\(|in.?game|enem/i.test(label)) score -= 20; // “Plant Man (Enemies)” after “Plant Man”
+    if (!best || score > best.score) best = { m, score };
+  }
+  return best ? best.m : null;
+}
 const ALIASES = [['dragon quest', 'dragon warrior'], ['rockman', 'mega man'], ['rock man', 'mega man'], ['akumajou dracula', 'castlevania'], ['akumajo dracula', 'castlevania'],
   ['biohazard', 'resident evil'], ['pocket monsters', 'pokemon'], ['street fighter zero', 'street fighter alpha'], ['bare knuckle', 'streets of rage'], ['hoshi no kirby', 'kirby'],
   ['seiken densetsu 2', 'secret of mana'], ['seiken densetsu', 'final fantasy adventure'], ['ganbare goemon', 'legend of the mystical ninja'], ['zelda no densetsu', 'the legend of zelda'],
@@ -234,12 +252,12 @@ class Guide {
   restoreShown() {
     const g = this.game(); if (!g || this.restoredFor === g.id) return; this.restoredFor = g.id;
     const L = (this.c.lastShown || {})[g.id];
-    if (L && L.url && !this.s.map) { this.s.map = { label: L.label || 'Map', url: L.url, source: L.source || '', credit: L.credit || '', src: this.imgUrl(L.url) }; this.s.visible = !!L.visible; this.hereFor(); }
+    if (L && L.url && !this.s.map) { this.s.map = { label: L.label || 'Map', url: L.url, source: L.source || '', credit: L.credit || '', src: this.imgUrl(L.url) }; this.s.visible = !!L.visible; this.s.followed = L.followed != null ? String(L.followed) : 'restored'; this.hereFor(); }
   }
   rememberShown() {
     const g = this.game(); if (!g) return;
     const all = this.c.lastShown = (this.c.lastShown && typeof this.c.lastShown === 'object') ? this.c.lastShown : {};
-    const m = this.s.map, cur = all[g.id], next = m ? { label: m.label, url: m.url, source: m.source || '', credit: m.credit || '', visible: !!this.s.visible } : null;
+    const m = this.s.map, cur = all[g.id], next = m ? { label: m.label, url: m.url, source: m.source || '', credit: m.credit || '', visible: !!this.s.visible, followed: this.s.followed || '' } : null;
     if (JSON.stringify(cur || null) === JSON.stringify(next)) return;
     if (next) { delete all[g.id]; all[g.id] = next; const ks = Object.keys(all); if (ks.length > 50) delete all[ks[0]]; } else delete all[g.id];
     this.save();
@@ -346,9 +364,7 @@ class Guide {
     const t = String(text || ''); if (!t || t === this.lastPresence) return; this.lastPresence = t;
     if (this.s.visible && this.s.followed === '' && this.s.map && C.followHold) return; // you picked a map yourself: leave it
     let res; try { res = await this.find(''); } catch (e) { return; }
-    const n = ' ' + norm(t) + ' ';
-    const hit = res.filter(m => { const l = norm(m.label).replace(/\b(map|in game map|ingame map|full)\b/g, '').trim(); return l.length >= 3 && n.includes(' ' + l + ' '); })
-      .sort((a, b) => /in.?game/i.test(a.label) - /in.?game/i.test(b.label) || norm(b.label).length - norm(a.label).length)[0];
+    const hit = matchPresence(res, t);
     if (!hit || (this.s.map && this.s.map.url === hit.url && this.s.visible)) return;
     this.s.results = res; this.s.index = res.indexOf(hit); this.s.followed = hit.label;
     this.note(`Rich Presence says “${t}” → ${hit.label}`);
@@ -430,5 +446,5 @@ function rank(list, q) {
   return list.map(m => [score(m), m]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 
-Guide.titleVariants = titleVariants; Guide.DEFAULTS = DEFAULTS; Guide.pickSource = pickSource; Guide.rank = rank;
+Guide.titleVariants = titleVariants; Guide.matchPresence = matchPresence; Guide.DEFAULTS = DEFAULTS; Guide.pickSource = pickSource; Guide.rank = rank;
 module.exports = Guide;

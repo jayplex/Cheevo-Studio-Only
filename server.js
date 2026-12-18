@@ -309,9 +309,24 @@ class Tracker {
     state.game = null; state.recent = [];
     setStatus({ running: true, error: null, message: 'Starting…' });
     this.loop(this.session);
+    // Rich Presence on its own, faster clock (just the profile): the map and overlays follow you sooner.
+    clearInterval(this.rpTimer); const rs = this.session; this.rpAt = 0;
+    this.rpTimer = setInterval(() => this.presenceTick(rs).catch(() => {}), 2000); if (this.rpTimer.unref) this.rpTimer.unref();
+  }
+  async presenceTick(session) {
+    if (session !== this.session || this.rpBusy || this.backoff || !state.user) return;
+    const every = Math.min(300, Math.max(10, Number(config.presenceSeconds) || 15)) * 1000;
+    if (Date.now() - Math.max(this.rpAt || 0, this.userFetchedAt || 0) < every) return;
+    this.rpBusy = true;
+    try {
+      const p = await ra('API_GetUserProfile', { u: config.username }); this.rpAt = Date.now();
+      if (session !== this.session || !state.user) return;
+      const rp = (p && p.RichPresenceMsg) || '';
+      if (rp && rp !== state.user.richPresence) { state.user.richPresence = rp; writeLabels(); broadcastState(); }
+    } finally { this.rpBusy = false; }
   }
   stop(silent) {
-    clearTimeout(this.timer); this.timer = null; this.session++;
+    clearTimeout(this.timer); this.timer = null; clearInterval(this.rpTimer); this.rpTimer = null; this.session++;
     if (!silent) setStatus({ running: false, message: 'Stopped', nextPollAt: null });
   }
 

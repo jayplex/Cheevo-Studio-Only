@@ -294,7 +294,7 @@
 
   function config() {
     return {
-      username: '', apiKey: '', pollSeconds: 30, hardcoreOnly: true, autoStart: true, trackSubsets: true,
+      username: '', apiKey: '', pollSeconds: 30, presenceSeconds: 15, hardcoreOnly: true, autoStart: true, trackSubsets: true,
       focusId: 0,
       // presetsAdded: built-in styles that came in an update and were already offered once (so deleting one sticks).
       alerts: { gapMs: 600, batchThreshold: 4, muted: false, canvas: { width: 1280, height: 720, fit: false, padding: 20 }, styles: presetStyles(), presetsAdded: ['legendary'] },
