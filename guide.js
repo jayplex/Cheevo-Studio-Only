@@ -460,4 +460,7 @@ function rank(list, q) {
 }
 
 Guide.titleVariants = titleVariants; Guide.matchPresence = matchPresence; Guide.DEFAULTS = DEFAULTS; Guide.pickSource = pickSource; Guide.rank = rank;
+require('./map-heat.js')(Guide); // 💀🏆 deaths & unlocks marked on the map (map-heat.js)
+require('./map-target.js')(Guide); // 🎯 target pin · ➰ the way there · ⚠️ missable alarm (map-target.js)
+require('./map-stitch.js')(Guide); // 🧩 build your own map while you play (map-stitch.js)
 module.exports = Guide;

@@ -108,6 +108,7 @@ function publicConfig() {
   c.apiKey = config.apiKey ? '••••••••' + config.apiKey.slice(-4) : '';
   if (c.updates) { c.updates.hasToken = !!c.updates.token; c.updates.token = c.updates.token ? '••••••••' + String(c.updates.token).slice(-4) : ''; } // the GitHub token never leaves the server
   if (c.alertVoice && c.alertVoice.apiKey) c.alertVoice.apiKey = '••••••••' + String(c.alertVoice.apiKey).slice(-4);
+  if (c.mapGuide) delete c.mapGuide.heatData; // 💀🏆 marks on the maps stay on the server (map-heat.js)
   if (c.obs) { c.obs.hasPassword = !!c.obs.password; c.obs.password = c.obs.password ? '••••••••' : ''; } // the OBS WebSocket password stays on this computer
   return c;
 }
@@ -569,6 +570,7 @@ const session = {
   summary() { const u = this.s.unlocks; return { id: this.s.id, startedAt: this.s.startedAt, count: u.length, points: u.reduce((t, x) => t + x.points, 0), retroPoints: u.reduce((t, x) => t + x.trueRatio, 0) }; }
 };
 session.load();
+mapGuide.heatSession = () => session.s.id; // 💀🏆 marks "this session" (map-heat.js)
 
 // ---------------------------------------------------------------- session goal
 // Progress towards the goal set on the Focus tab, counted from the start of the session (or the game's completion).
@@ -620,6 +622,7 @@ function emitAlerts(alerts) {
   broadcast('alerts', { items });
   try { session.add(alerts); checkGoal(false); } catch (e) { console.log('  Goal: ' + e.message); }
   try { obsAlerts(alerts); } catch (e) { console.log('  OBS: ' + e.message); }
+  try { mapGuide.onUnlocks(alerts); } catch (e) { console.log('  Map heat: ' + e.message); } // 🏆 where it unlocked, on the map
   writeLastAlertLabels(items);
 }
 // OBS (obs-websocket): scene autopilot on unlocks, BRB when idle, alert volume per scene — see obs.js.
@@ -951,10 +954,12 @@ const server = http.createServer(async (req, res) => {
       // Guide tab: the guide that came with this version (docs/USER_GUIDE.md).
       if (req.method === 'GET' && p.startsWith('/api/tts/')) { const a = await alertVoice.audio(p.slice(9)); if (!a) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': a.type, 'Content-Length': a.buf.length, 'Cache-Control': 'no-store' }); return res.end(a.buf); }
       if (req.method === 'GET' && p === '/api/guide') { try { res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(path.join(ROOT, 'docs', 'USER_GUIDE.md'))); } catch (e) { return sendJson(res, 404, { error: 'Guide not found' }); } }
+      if (/^\/api\/map\/(own|stitch)\//.test(p)) return mapGuide.stitchRoute(req, res, p, url, { readBody, sendJson }); // 🧩 built maps (map-stitch.js; before the JSON body is read)
       if (req.method === 'GET' && p === '/api/map/img') { try { const f = await mapGuide.img(url.searchParams.get('u') || ''); return serveFile(req, res, f.file); } catch (e) { res.writeHead(502, { 'Content-Type': 'text/plain' }); return res.end(e.message); } }
       if (req.method === 'GET' && p === '/api/map') return sendJson(res, 200, Object.assign(mapGuide.state(), { missables: mapGuide.missables(), guideUrl: mapGuide.guideUrl(), game: state.game ? { id: state.game.id, title: state.game.title, console: state.game.console } : null, achievements: state.game ? state.game.achievements.map(a => ({ id: a.id, title: a.title, type: a.type || '', earned: !!a.earned })) : [], presence: (state.user || {}).richPresence || '' }));
       if (req.method === 'GET' && p === '/api/map/frame') { try { return sendJson(res, 200, await mapGuide.frame(String(url.searchParams.get('who') || ''), String(url.searchParams.get('id') || ''))); } catch (e) { return sendJson(res, 200, { error: e.message }); } } // 📍 a picture of the game for the page that finds it on the map
       if (req.method === 'GET' && p === '/api/map/sources') { try { const r = await mapGuide.hereSources(true); return sendJson(res, 200, { list: r.list, auto: r.auto }); } catch (e) { return sendJson(res, 200, { list: [], auto: '', error: e.message }); } }
+      if (p === '/api/map/death') { const r = mapGuide.markDeath({ at: url.searchParams.has('x') ? { x: url.searchParams.get('x'), y: url.searchParams.get('y') } : null }); return sendJson(res, 200, Object.assign({ error: r.ok ? undefined : require('./map-heat.js').why(r.why) }, r)); } // 💀 Stream Deck: a death at my spot (GET or POST)
       if (/^\/api\/map\/(next|prev|hide|show|step-next|step-back|here-toggle)$/.test(p)) { try { const w = p.slice(9); if (w === 'here-toggle') { mapGuide.c.here.enabled = !mapGuide.c.here.enabled; saveConfig(); mapGuide.emit(); broadcastConfig(); } else if (w === 'next') mapGuide.step(1); else if (w === 'prev') mapGuide.step(-1); else if (w === 'hide') mapGuide.hide(); else if (w === 'show') mapGuide.show(null); else mapGuide.moveStep(w === 'step-next' ? 1 : -1); return sendJson(res, 200, { ok: true }); } catch (e) { return sendJson(res, 400, { error: e.message }); } } // Stream Deck buttons (GET or POST)
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
@@ -1014,6 +1019,8 @@ const server = http.createServer(async (req, res) => {
           if (w === 'steps') { if (!Array.isArray(body.list)) throw new Error('Type the steps first — one per line.'); return sendJson(res, 200, { steps: G.setSteps(body.title, body.list) }); } // typed steps only in this edition
           if (w === 'step') return sendJson(res, 200, { steps: G.moveStep(+body.d || 1) });
           if (w === 'steps-off') { G.clearSteps(); return sendJson(res, 200, { ok: true }); }
+          if (w.startsWith('heat')) return sendJson(res, 200, G.heatApi(w, body)); // 💀🏆 map-heat.js
+          if (w.startsWith('target-')) return sendJson(res, 200, await G.targetApi(w, body)); // 🎯 target pin / ⚠️ missable alarm (map-target.js)
           if (w === 'here') return sendJson(res, 200, G.report(body)); // 📍 what the page found
           if (w === 'here-test') return sendJson(res, 200, await G.frame('test', 'test', true));
           if (w === 'here-forget') { G.forgetHere(); return sendJson(res, 200, { ok: true }); }
@@ -1041,7 +1048,9 @@ const server = http.createServer(async (req, res) => {
         delete body.huntLists; // changed only through /api/hunt
         if (body.mapGuide) { delete body.mapGuide.vgName; delete body.mapGuide.lastShown; } // the map on screen per game: kept by the app
         if (body.mapGuide) delete body.mapGuide.vgName; // the name VGMaps uses for a game: changed only through /api/map/name
+        if (body.mapGuide) delete body.mapGuide.heatData; // 💀🏆 marks on the maps: kept by the app (map-heat.js)
         if (body.mapGuide) delete body.mapGuide.herePos; // 📍 spots found on each map: kept by the app (guide.js)
+        if (body.mapGuide) delete body.mapGuide.targets; // 🎯 pins per game + map + achievement: kept by the app (map-target.js)
         if (body.alertVoice && typeof body.alertVoice.apiKey === 'string') { if (body.alertVoice.apiKey.startsWith('••')) delete body.alertVoice.apiKey; else body.alertVoice.apiKey = body.alertVoice.apiKey.trim(); }
         if (body.obs) { delete body.obs.hasPassword; if (typeof body.obs.password === 'string' && body.obs.password.startsWith('••')) delete body.obs.password; }
         Defaults.merge(config, body);

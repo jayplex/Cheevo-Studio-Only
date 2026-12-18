@@ -109,6 +109,7 @@
         await api('here', Object.assign({ map: f.map }, r));
       } catch (e) { out.textContent = '⚠ ' + e.message; }
     };
+    if (window.MapTargetUI) MapTargetUI.card({ card, F, M, U, esc, run, S: () => S, refresh: () => refresh() }); // 🎯 target pin · ⚠️ missable alarm (map-target-ui.js)
 
     // ---------------------------------------------------------------- your own maps
     const own = card('🖼️ Your own maps', 'Maps you add for a game always come first — a picture file or a picture address. They’re saved per game.');
@@ -123,6 +124,7 @@
     }
     const addOwn = (label, url) => { if (!gid()) return U.toast('Start tracking a game first'); (M.maps[gid()] = M.maps[gid()] || []).push({ label: label || 'Map', url }); save(); drawOwn(); };
     $('#mg-oadd', own).onclick = () => { const u = $('#mg-ou', own).value.trim(); if (!u) return; addOwn($('#mg-ol', own).value.trim(), u); $('#mg-ou', own).value = ''; $('#mg-ol', own).value = ''; };
+    if (window.MapStitch && MapStitch.section) MapStitch.section(card, U, M, { save, game: () => S && S.game, ownChanged: () => drawOwn() }); // 🧩 build your own map while you play (map-stitch.js)
     $('#mg-ofile', own).onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const url = await U.upload(f); addOwn($('#mg-ol', own).value.trim() || f.name.replace(/\.[a-z]+$/i, ''), url); } catch (er) { U.toast(er.message); } };
 
     // ---------------------------------------------------------------- guide & steps
@@ -142,6 +144,7 @@
     const missList = document.createElement('div'); mc.appendChild(missList);
 
     // ---------------------------------------------------------------- look, sources, Stream Deck
+    const heatUp = window.MapHeat ? MapHeat.card(card, F, M, D, U, api, run) : () => {}; // 💀🏆 deaths & unlocks on the map (map-heat-ui.js)
     const lc = card('🎨 Look', '');
     lc.appendChild(F([{ p: 'position', l: 'Where', t: 'select', o: [['right', 'Right side'], ['left', 'Left side'], ['center', 'Middle'], ['top', 'Top'], ['bottom', 'Bottom'], ['full', 'Fill the whole source (size and crop it in OBS)']] },
       { p: 'width', l: 'Width (% of screen)', t: 'number', min: 15, max: 100 }, { p: 'height', l: 'Map height (% of screen)', t: 'number', min: 15, max: 100 },
@@ -176,7 +179,8 @@
       const ms = S.missables || [];
       missList.innerHTML = ms.length ? ms.map(a => `<div class="${a.earned ? 'hint' : ''}">${a.earned ? '✅' : '⚠️'} <b>${esc(a.title)}</b> — ${esc(a.description)}</div>`).join('') : '<p class="hint">None marked missable in this game.</p>';
       $('#mg-zoom', ctl).value = (S.view && S.view.zoom) || 1;
-      if (S.here) here = S.here; drawOwn(); drawMap(); drawHere();
+      if (S.here) here = S.here; drawOwn(); drawMap(); drawHere(); if (window.MapTargetUI) MapTargetUI.refresh(S);
+      heatUp(S);
       if (results.length) drawResults();
     }
     function drawMap() {
@@ -190,12 +194,13 @@
     }
     function drawMarks() {
       const wrap = $('.mgui-wrap', ctl); if (!wrap || !S || !S.map) return;
-      $('.mgui-dots', wrap).innerHTML = (S.pins || []).map(p => `<i class="k-${esc(p.kind)}" style="left:${p.x}%;top:${p.y}%"></i>`).join('') + hereDot();
+      $('.mgui-dots', wrap).innerHTML = (S.pins || []).map(p => `<i class="k-${esc(p.kind)}" style="left:${p.x}%;top:${p.y}%"></i>`).join('') + hereDot() + (window.MapTargetUI ? MapTargetUI.dots(S, here, M) : '');
       const v = S.view || {}, z = Math.max(1, +v.zoom || 1), vb = $('.mgui-vbox', wrap);
       vb.style.display = z > 1 ? 'block' : 'none'; vb.style.width = 100 / z + '%'; vb.style.height = 100 / z + '%'; vb.style.left = Math.max(0, Math.min(100 - 100 / z, (+v.x || 50) - 50 / z)) + '%'; vb.style.top = Math.max(0, Math.min(100 - 100 / z, (+v.y || 50) - 50 / z)) + '%';
     }
     function onMapClick(e) {
       const r = e.target.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * 1000) / 10, y = Math.round((e.clientY - r.top) / r.height * 1000) / 10;
+      if (window.MapTargetUI && MapTargetUI.click(x, y)) return; // ✋ placing the 🎯 pin
       if (mode === 'pin') { const l = (S.pins || []).slice(); if (pinKind === 'here') for (let i = l.length - 1; i >= 0; i--) if (l[i].kind === 'here') l.splice(i, 1); l.push({ x, y, kind: pinKind, label: $('#mg-plabel', ctl).value.trim() }); run(() => api('pins', { pins: l })); }
       else run(() => api('view', { x, y, zoom: Math.max(2, +((S.view || {}).zoom) || 1) }));
     }

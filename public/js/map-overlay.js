@@ -91,6 +91,7 @@
       const L = st.steps;
       s.innerHTML = `<h3>🧭 ${esc(L.title)}</h3><ol>${L.list.map((x, i) => `<li class="${i < L.cur ? 'done' : i === L.cur ? 'cur' : ''}">${esc(x)}</li>`).join('')}</ol>${L.cur >= L.list.length ? '<div class="all">✅ All done!</div>' : ''}`;
     } else if (s) s.remove();
+    if (window.MapTarget) MapTarget.render(st); // ⚠️ missable alarm card (map-target-ui.js)
     cancelAnimationFrame(panRaf); if (st.map && st.visible) panRaf = requestAnimationFrame(tick);
   }
   // Fit the picture into the box, then zoom / pan around the view centre (x, y in % of the picture).
@@ -126,6 +127,8 @@
     tx = sw <= W ? (W - sw) / 2 : Math.min(0, Math.max(W - sw, tx)); ty = sh <= H ? (H - sh) / 2 : Math.min(0, Math.max(H - sh, ty));
     img.style.transform = `translate(${tx}px,${ty}px) scale(${zz})`;
     drawMe(box, tx, ty, sw, sh, o);
+    if (window.MapHeat) MapHeat.draw(box, tx, ty, sw, sh, S); // 💀🏆 deaths & unlocks on the map (map-heat-ui.js)
+    if (window.MapTarget) MapTarget.draw(box, tx, ty, sw, sh, S, mine()); // 🎯 the target pin, ➰ the way there (map-target-ui.js)
     const pins = box.querySelector('.mg-pins');
     pins.innerHTML = (S.pins || []).map(p => `<div class="mg-pin k-${esc(p.kind || 'here')} ${o.pinStyle === 'pulse' ? 'pulse' : ''}" style="left:${tx + p.x / 100 * sw}px;top:${ty + p.y / 100 * sh}px">${p.label ? `<span>${esc(p.label)}</span>` : ''}<i></i></div>`).join('');
   }

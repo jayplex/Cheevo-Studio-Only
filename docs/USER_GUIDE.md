@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.30.1. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.31.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -182,6 +182,10 @@ On **All overlays** choose one style, **Cycle** (a different one each switch) or
 - **🧭 Step-by-step** — type your own steps for an achievement, one per line, and press **Use these steps**: the checklist appears on screen with the current step highlighted. Move along with **Next step / Back** or a Stream Deck button.
 - **⚠️ Missable achievements** — the ones RetroAchievements marks missable, with ✅ for those you have.
 - **📍 You are here** (off until you turn it on) — puts a marker on the map where you are in the game. Every few seconds the app takes a small picture of your game from OBS and finds it on the map. **Works for 2D games whose maps are stitched from real screens** (Metroid, Zelda, Castlevania, Mega Man …), not 3D games. Needs OBS connected. Pick the OBS source with your game (or **Pick automatically**), and the console's screen size if **Auto** doesn't find you. Press **Test now** to see the picture and how sure it is. Choose the marker (dot, ring, your RA avatar, an emoji or a box), a trail, and whether the map keeps it in view. Shader / CRT filters make finding you harder. Stream Deck: `/api/map/here-toggle`. **Where the game is in the capture:** *Find it* (default) skips a bezel, border or side art by watching which part of the picture moves — give it a few seconds of play; *The whole capture*; or *I'll set the edges*. **Test now** shows the game area it uses in a green box. The default marker is a big bouncing 📍 pin with a label (*YOU*, or your own text); tick **🔦 Spotlight** to dim the map around you. A far jump that isn't very sure has to be seen twice before the pin moves. **🔁 Finding the map without Rich Presence:** when your game picture isn't on the map on screen a few times in a row, it's checked against all of this game's maps (at most every 10 s) and the one it's on comes up — no Rich Presence or AI needed. A map you picked yourself is left alone.
+- **🎯 Target pin & ➰ the way there** — click **✋ Place** and then the map preview to drop a 🎯 pin where you're heading; a moving dotted line runs from your 📍 pin to it, with an arrow at the edge when it's off-screen.
+- **⚠️ Missable alarm** — when you enter a place (Rich Presence or the map changes) with a missable you haven't got, a “Don't leave without: …” card shows over the map. Once per place.
+- **💀🏆 Deaths & unlocks on the map** — every unlock is marked with its badge where your 📍 pin was; mark deaths with **+💀 Death here** or Stream Deck `/api/map/death` — they show as a red glow. The card says where you die most.
+- **🧩 Build your own map while you play** — for games or areas VGMaps doesn't have: name it, press **Start**, and play; the app stitches your screens into a map, with a live preview, Pause, Undo and **Stop & save**. It's saved as one of your own maps, so 📍 can find you on it. Needs OBS.
 - **Stream Deck / hotkeys:** open `http://localhost:4747/api/map/next`, `/prev`, `/show`, `/hide`, `/step-next`, `/step-back`.
 - **Look:** side, middle, top, bottom, or **Fill the whole source** — the cards and map fill the Browser source edge to edge, so you can make the source any size or shape (e.g. 700×900) and move, size and crop it in OBS; size; dark / light / retro / see-through panels; border colour; corners; how it comes in; hide after a time; pan speed; pin style; which cards show.
 
@@ -303,6 +307,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.31.0** — 🗺️ 🎯 a target pin with ➰ a route to it, ⚠️ a missable alarm when you enter an area, 💀🏆 unlocks (and deaths you mark) on the map, and 🧩 build your own map while you play.
 - **1.30.1** — 🗺️ switching games no longer keeps the last game's map; the new game's map is found from your picture; a status bar on the game screen is left out by itself.
 - **1.30.0** — 📍 finds the right map from your game picture alone, when Rich Presence doesn't say where you are.
 - **1.29.2** — 🗺️ the map no longer ends up hidden after a restart.

@@ -14,3 +14,4 @@ tools/
 .session.json
 .session.json.tmp
 map-cache/
+media/maps/
