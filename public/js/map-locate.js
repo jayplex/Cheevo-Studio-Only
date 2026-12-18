@@ -197,7 +197,7 @@
       if (Tc.flat) { flat = true; return null; }
       let reg = null;
       if (near) { const cx = near.cx * b / Lc.fx, cy = near.cy * b / Lc.fy, rx = Tc.w * 1.6, ry = Tc.h * 1.6; reg = { x0: Math.floor(cx - Tc.w / 2 - rx), x1: Math.ceil(cx - Tc.w / 2 + rx), y0: Math.floor(cy - Tc.h / 2 - ry), y1: Math.ceil(cy - Tc.h / 2 + ry) }; }
-      const peaks = scan(Lc, Tc, reg, near ? 2 : 5); if (!peaks.length) return null;
+      const peaks = scan(Lc, Tc, reg, near ? 9 : 10); if (!peaks.length) return null;
       const res = peaks.map(p => { // down the pyramid, ±2 px at each level around where the coarser level pointed
         let L = Lc, x = p.x, y = p.y, s = p.s;
         for (let f = fc / 2; f >= fmin; f /= 2) {
@@ -212,10 +212,14 @@
       const r = res[0], other = res.find(q => Math.abs(q.cx - r.cx) > r.pw / 2 || Math.abs(q.cy - r.cy) > r.ph / 2);
       for (const q of res) q.near = !!near;
       r.ambiguous = !!(other && other.s > r.s - 0.03 && other.s > minConf);
+      // look-alike rooms: every distinct spot about as good as the best (the app picks between them: 🚪 / 🧭 / 🤖 / 🎮)
+      const cands = [];
+      for (const q of res) if (q.s >= Math.max(minConf, r.s - 0.06) && cands.length < 8 && !cands.some(c => Math.abs(q.cx - c.cx) < r.pw / 2 && Math.abs(q.cy - c.cy) < r.ph / 2)) cands.push(q);
       if (r.ambiguous && o.last && o.last.cx != null) { // the same-looking spot twice (repeated rooms): the one nearer the last spot
         const dist = q => Math.hypot(q.cx - o.last.cx, q.cy - o.last.cy);
-        if (dist(other) < dist(r)) { other.ambiguous = true; return other; }
+        if (dist(other) < dist(r)) { other.ambiguous = true; other.cands = cands; return other; }
       }
+      r.cands = cands;
       return r;
     };
     const better = r => { if (r && (!best || r.s > best.s)) best = r; };
@@ -228,7 +232,8 @@
     const W = map.natW, H = map.natH, pct = v => Math.round(v * 1000) / 10;
     return { ok: best.s >= minConf, conf: Math.round(best.s * 1000) / 1000, x: pct(best.cx / W), y: pct(best.cy / H), cx: Math.round(best.cx), cy: Math.round(best.cy),
       rect: { x: pct((best.cx - best.pw / 2) / W), y: pct((best.cy - best.ph / 2) / H), w: pct(best.pw / W), h: pct(best.ph / H) },
-      size: { tw: Math.round(best.tw), th: Math.round(best.th) }, near: !!best.near, ambiguous: !!best.ambiguous, tried, ms: Date.now() - t0 };
+      size: { tw: Math.round(best.tw), th: Math.round(best.th) }, near: !!best.near, ambiguous: !!best.ambiguous, tried, ms: Date.now() - t0,
+      cands: best.ambiguous && best.cands && best.cands.length > 1 ? best.cands.map(q => ({ x: pct(q.cx / W), y: pct(q.cy / H), cx: Math.round(q.cx), cy: Math.round(q.cy), conf: Math.round(q.s * 1000) / 1000 })) : undefined };
   }
   // The game area, then locate() on it. m: the motion state for this page.
   function locateGame(map, frame, o, m) {
@@ -252,8 +257,84 @@
       if (m) { if (r !== base && r.ok && r.hud && (r.hud.t || r.hud.b)) m.hud = { key: hudKey, t: r.hud.t, b: r.hud.b }; else m.hudPause = Date.now() + 15000; }
     }
     r.area = { x: Math.round(A.x / frame.w * 1000) / 10, y: Math.round(A.y / frame.h * 1000) / 10, w: Math.round(A.w / frame.w * 1000) / 10, h: Math.round(A.h / frame.h * 1000) / 10, how: A.how };
+    if (m && o.follow !== false) followUpdate(m, frame, A, manual ? [+o.ignoreTop || 0, +o.ignoreBottom || 0] : r.hud ? [r.hud.t, r.hud.b] : [0, 0], hudKey, r);
     return r;
   }
+
+  // ---------------------------------------------------------------- 🚪 room to room (look-alike rooms, e.g. Zelda's dungeons)
+  // Between two pictures of the game: how far the screen scrolled (🚪 the camera moved to the next room) and how far the
+  // dot on the status bar's little map moved (🧭). The app adds these up and picks the look-alike room you walked into.
+  // shift(A, B): the content of B is A slid by (dx, dy) → the camera moved the other way. → { dx, dy } (fractions of the
+  // picture) | { dx: 0, dy: 0, still | none }. Overlapping readings (identical rooms) → the smaller slide wins.
+  function shift(A, B, prev) {
+    if (!A || !B || A.w !== B.w || A.h !== B.h) return null;
+    const w = A.w, h = A.h;
+    const nc = (dx, dy) => {
+      const x0 = Math.max(0, dx), x1 = Math.min(w, w + dx), y0 = Math.max(0, dy), y1 = Math.min(h, h + dy), n = (x1 - x0) * (y1 - y0);
+      if (n < w * h * 0.28) return -1;
+      let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (let y = y0; y < y1; y++) { const rb = y * w, ra = (y - dy) * w - dx; for (let x = x0; x < x1; x++) { const b = B.d[rb + x], a = A.d[ra + x]; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b; } }
+      const va = saa - sa * sa / n, vb = sbb - sb * sb / n; if (va < n * 9 || vb < n * 9) return -1; // a plain screen: no reading
+      return (sab - sa * sb / n) / Math.sqrt(va * vb);
+    };
+    const s0 = nc(0, 0);
+    if (s0 > 0.97) return { dx: 0, dy: 0, s: s0, still: true };
+    const all = []; // the best reading for each direction (camera moves: +x right, +y down)
+    const tryAxis = (ax, n, mk) => { const B = {}; for (let d = Math.max(2, Math.round(n * 0.04)); d <= Math.round(n * 0.72); d++) for (const sg of [1, -1]) { const s = nc(...mk(sg * d)); if (s >= 0 && (!B[sg] || s > B[sg].s + 0.005)) B[sg] = { ax, s, f: sg * d / n }; } for (const sg of [1, -1]) if (B[sg]) all.push(B[sg]); };
+    tryAxis('x', w, d => [d, 0]); tryAxis('y', h, d => [0, d]);
+    const ok = all.filter(q => q.s >= 0.8 && q.s >= s0 + 0.1).sort((a, b) => b.s - a.s || Math.abs(a.f) - Math.abs(b.f));
+    if (!ok.length) return { dx: 0, dy: 0, s: s0, none: true };
+    const top = ok.filter(q => q.s >= ok[0].s - 0.02), move = q => ({ dx: q.ax === 'x' ? -q.f : 0, dy: q.ax === 'y' ? -q.f : 0, s: Math.round(q.s * 1000) / 1000 });
+    if (prev && (prev.dx || prev.dy)) { // a scroll keeps going the same way (identical rooms read both ways)
+      const same = top.find(q => q.ax === (prev.dx ? 'x' : 'y') && Math.sign(-q.f) === Math.sign(prev.dx || prev.dy)); if (same) return Object.assign(move(same), { both: !!prev.both });
+    }
+    const pick = top.sort((a, b) => Math.abs(a.f) - Math.abs(b.f))[0]; // else the smaller slide
+    return Object.assign(move(pick), { both: top.some(q => q.ax === pick.ax && Math.sign(q.f) !== Math.sign(pick.f)) }); // both ways fit: the direction is a guess
+  }
+  // hudDot(A, B): the status-bar strips of two pictures. A small dot that left one spot and showed up at another (the
+  // player's dot on the little map) → { dx, dy } in pixels | null. Changing numbers, hearts and a blinking dot don't count.
+  function hudDot(A, B) {
+    if (!A || !B || A.w !== B.w || A.h !== B.h) return null;
+    const w = A.w, h = A.h, ch = new Uint8Array(w * h); let n = 0;
+    for (let i = 0; i < ch.length; i++) if (Math.abs(A.d[i] - B.d[i]) > 40) { ch[i] = 1; n++; }
+    if (!n || n > w * h * 0.03) return null; // nothing, or the whole bar changed (a menu, a flash)
+    const seen = new Uint8Array(w * h), comps = [], maxN = Math.max(6, w * h * 0.003);
+    for (let i = 0; i < ch.length; i++) {
+      if (!ch[i] || seen[i]) continue;
+      const st = [i], px = []; seen[i] = 1;
+      while (st.length) { const k = st.pop(); px.push(k); const x = k % w, y = (k - x) / w; for (const q of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, y > 0 ? k - w : -1, y < h - 1 ? k + w : -1]) if (q >= 0 && ch[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
+      if (px.length < 2 || px.length > maxN) continue;
+      let x0 = w, x1 = 0, y0 = h, y1 = 0, ma = 0, mb = 0, cx = 0, cy = 0;
+      for (const k of px) { const x = k % w, y = (k - x) / w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); ma += A.d[k]; mb += B.d[k]; cx += x; cy += y; }
+      ma /= px.length; mb /= px.length; cx /= px.length; cy /= px.length;
+      let ra = 0, rb = 0, rn = 0; // the ring around it (the background the dot sits on)
+      for (let y = Math.max(0, y0 - 2); y <= Math.min(h - 1, y1 + 2); y++) for (let x = Math.max(0, x0 - 2); x <= Math.min(w - 1, x1 + 2); x++) { const k = y * w + x; if (!ch[k]) { ra += A.d[k]; rb += B.d[k]; rn++; } }
+      if (!rn) continue; ra /= rn; rb /= rn;
+      const gone = Math.abs(ma - ra) > 25 && Math.abs(mb - rb) < 20, came = Math.abs(mb - rb) > 25 && Math.abs(ma - ra) < 20;
+      if (gone || came) comps.push({ gone, cx, cy, n: px.length, v: gone ? ma : mb });
+    }
+    const pairs = [];
+    for (const a of comps) if (a.gone) for (const b of comps) if (!b.gone && Math.abs(a.v - b.v) < 30 && Math.max(a.n, b.n) / Math.min(a.n, b.n) < 2.5 && Math.hypot(b.cx - a.cx, b.cy - a.cy) >= 1.5) pairs.push({ dx: b.cx - a.cx, dy: b.cy - a.cy, e: Math.abs(a.v - b.v) });
+    if (pairs.length !== 1 && !(pairs.length > 1 && (pairs.sort((p, q) => p.e - q.e), pairs[1].e - pairs[0].e > 15))) return null;
+    return { dx: Math.round(pairs[0].dx * 10) / 10, dy: Math.round(pairs[0].dy * 10) / 10 };
+  }
+  // Kept per page (m): the last play area (small) and status bar. Adds r.move { dx, dy } (screens) and r.hudMove (px).
+  function followUpdate(m, frame, A, hud, key, r) {
+    const t = Math.max(0, Math.min(0.45, +hud[0] || 0)), b = Math.max(0, Math.min(0.45, +hud[1] || 0));
+    const G = crop(frame, A.x, A.y, A.w, A.h), py = Math.round(G.h * t), ph = Math.max(4, G.h - py - Math.round(G.h * b));
+    const play = (resize(crop(G, 0, py, G.w, ph), 64, Math.max(8, Math.round(64 * ph / G.w))));
+    const strip = t ? crop(G, 0, 0, G.w, py) : b ? crop(G, 0, G.h - Math.round(G.h * b), G.w, Math.round(G.h * b)) : null;
+    const F = m.fol && m.fol.key === key && m.fol.t === t && m.fol.b === b ? m.fol : null; let mv = null;
+    if (F) {
+      const sh = shift(F.play, play, F.mv); if (sh && (sh.dx || sh.dy)) r.move = { dx: Math.round(sh.dx * 1000) / 1000, dy: Math.round(sh.dy * 1000) / 1000, s: sh.s, both: !!sh.both }; mv = r.move || null;
+      const hd = strip && F.strip ? hudDot(F.strip, strip) : null; if (hd) r.hudMove = hd;
+    }
+    m.fol = { key, t, b, play, strip, mv };
+  }
+  // How long a page waits before the next picture: quicker for a while when the app asks (following you through look-alike
+  // rooms needs a picture mid-scroll), otherwise “Look every” (here.every).
+  const FAST = { until: 0, ms: 700 };
+  function delay(L) { return Date.now() < FAST.until ? Math.max(300, FAST.ms) : Math.max(1, +(L && L.every) || 3) * 1000; }
 
   // ---------------------------------------------------------------- Web Worker: { type:'map', key, map:{w,h,d}, scale, natW, natH } then { type:'find', key, frame, opts }
   // Which of several maps the picture is on: { key → small MapIndex } kept (up to 30), each checked at every size.
@@ -323,7 +404,7 @@
     this.loading = loadImage(src).then(im => {
       const W = im.naturalWidth, H = im.naturalHeight, s = Math.min(1, Math.sqrt(MAXPX / (W * H))), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
       const g = gray(pixels(im, w, h), w, h, true);
-      this.nat = { w: W, h: H };
+      this.nat = { w: W, h: H }; this.img = im; // (kept for the 🤖 tie-breaker picture)
       return this.call({ type: 'map', key: src, map: g, scale: w / W, natW: W, natH: H }, [g.d.buffer]).then(() => ({ w: W, h: H }));
     });
     this.loading.catch(() => { if (this.key === src) { this.key = ''; this.loading = null; } });
@@ -374,9 +455,29 @@
     }
     const im = await loadImage(/^data:/.test(frame) ? frame : 'data:image/png;base64,' + frame), w = im.naturalWidth, h = im.naturalHeight;
     const g = gray(pixels(im, w, h), w, h);
-    const r = await this.call({ type: 'find', key, frame: g, opts }, [g.d.buffer]);
-    return r.result;
+    const r = await this.call({ type: 'find', key, frame: g, opts }, [g.d.buffer]), res = r.result;
+    if (opts && +opts.fast > 0) { FAST.until = Date.now() + 15000; FAST.ms = +opts.fast; } // the app wants pictures quicker for a bit
+    if (opts && opts.tiebreak && res && res.cands && res.cands.length > 1 && this.img && this.key === key) { try { res.sheet = this.sheet(im, res); } catch (e) { /* no canvas: no AI pick */ } }
+    return res;
+  };
+  // 🤖 Look-alike rooms: one picture for the AI — the game now (status bar too: its little map may show the spot) and the
+  // look-alike spots cut out of the map, numbered in the order of r.cands. → a JPEG data: URL
+  Client.prototype.sheet = function (fim, r) {
+    const map = this.img, W = map.naturalWidth, H = map.naturalHeight, C = r.cands.slice(0, 6);
+    const rw = Math.max(8, (r.rect ? +r.rect.w : 10) / 100 * W), rh = Math.max(8, (r.rect ? +r.rect.h : 10) / 100 * H);
+    const pad = 10, tw = 210, th = Math.max(60, Math.round(tw * rh / rw)), cols = Math.min(3, C.length), rows = Math.ceil(C.length / cols);
+    const fw = 360, fh = Math.round(fw * fim.naturalHeight / fim.naturalWidth), cw = Math.max(fw + 2 * pad, cols * (tw + pad) + pad), y1 = 28 + fh + 34;
+    const c = document.createElement('canvas'); c.width = cw; c.height = y1 + rows * (th + 30) + pad;
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#101018'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#fff'; x.font = 'bold 18px sans-serif'; x.fillText('NOW — the game', pad, 20); x.drawImage(fim, pad, 28, fw, fh);
+    x.fillText('Look-alike spots on the map:', pad, y1 - 10);
+    C.forEach((q, i) => {
+      const X = pad + (i % cols) * (tw + pad), Y = y1 + Math.floor(i / cols) * (th + 30);
+      x.fillStyle = '#ffd23f'; x.font = 'bold 20px sans-serif'; x.fillText('#' + (i + 1), X, Y + 18);
+      x.drawImage(map, q.cx - rw / 2, q.cy - rh / 2, rw, rh, X, Y + 24, tw, th);
+    });
+    return c.toDataURL('image/jpeg', 0.8);
   };
 
-  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, scanAll, gameArea, motionUpdate, MapIndex, serve, Client, NATIVE, MAXPX };
+  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
 });

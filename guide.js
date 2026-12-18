@@ -342,7 +342,7 @@ class Guide {
     const obs = this.o.obs && this.o.obs(); if (!obs || !obs.sess) throw new Error('OBS isn’t connected — set it up on the OBS card (Setup tab) first.');
     let source = L.source; if (!source) { source = (await this.hereSources()).auto; if (!source) throw new Error('No game or video capture source found in OBS — pick the game’s source.'); }
     const F = this.frameHit; // two overlays at once: the same picture
-    if (!force && F && F.source === source && Date.now() - F.at < 800) return F.out;
+    if (!force && F && F.source === source && Date.now() - F.at < 400) return F.out;
     const img = await obs.screenshot(source, 320, 'png');
     if (!img) throw new Error('OBS sent no picture of “' + source + '”.');
     const out = { img, source, map: url || '', at: Date.now(), hint: this.s.here && this.s.here.map === url ? this.s.here.hint : null, console: (this.game() || {}).console || '' };
@@ -358,7 +358,7 @@ class Guide {
     // spot — don't jump to one of them; with no spot yet, show the guess faded (“?”)
     if (ok && r.ambiguous && !r.near && !r.manual) { if (H.x == null) { r = Object.assign({}, r, { held: true }); H.x = clamp(r.x); H.y = clamp(r.y); H.lost = true; } else r = Object.assign({}, r, { held: true }); ok = false; }
     // a far jump that isn't very sure has to be seen twice in a row before the pin moves (a look-alike room elsewhere)
-    if (ok && !H.lost && H.x != null && +r.conf < 0.85) {
+    if (ok && !H.lost && H.x != null && +r.conf < 0.85 && !r.via) { // (not when 🚪🧭🎮 map-follow.js picked the room)
       const far = Math.abs(+r.x - H.x) > Math.max(3, (+(r.rect || {}).w || 3) * 2) || Math.abs(+r.y - H.y) > Math.max(3, (+(r.rect || {}).h || 3) * 2);
       if (far) { const P = this.jumpWait; if (!P || Math.abs(P.x - r.x) > 2 || Math.abs(P.y - r.y) > 2) { this.jumpWait = { x: +r.x, y: +r.y }; ok = false; r = Object.assign({}, r, { held: true }); } else this.jumpWait = null; }
       else this.jumpWait = null;
@@ -506,4 +506,5 @@ Guide.titleVariants = titleVariants; Guide.matchPresence = matchPresence; Guide.
 require('./map-heat.js')(Guide); // 💀🏆 deaths & unlocks marked on the map (map-heat.js)
 require('./map-target.js')(Guide); // 🎯 target pin · ➰ the way there · ⚠️ missable alarm (map-target.js)
 require('./map-stitch.js')(Guide); // 🧩 build your own map while you play (map-stitch.js)
+require('./map-follow.js')(Guide); // 🚪🧭🎮 following you through look-alike rooms (map-follow.js)
 module.exports = Guide;

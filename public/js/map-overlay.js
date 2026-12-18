@@ -165,7 +165,7 @@
   }
   async function look() {
     clearTimeout(loopT); const L = (S && S.settings && S.settings.here) || {};
-    loopT = setTimeout(look, Math.max(1, +L.every || 3) * 1000);
+    loopT = setTimeout(look, window.MapLocate && MapLocate.delay ? MapLocate.delay(L) : Math.max(1, +L.every || 3) * 1000); // quicker while following you room to room
     if (busy || !L.enabled || !S || !window.MapLocate || document.hidden) return;
     if (!S.map || !S.visible) { if (!S.map && L.scanMaps !== false) return noMapYet(L); return; } // no map yet: find which one
     busy = true;
@@ -176,7 +176,7 @@
       if (!finder) finder = new MapLocate.Client('/js/map-locate.js');
       const lo = { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB };
       try { await finder.setMap(S.map.src); } catch (e) { finder.misses = 99; await finder.tryOtherMaps(f, lo, S.map.src, L); throw e; } // this map won't load: try the others
-      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint });
+      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint, fast: f.fast, tiebreak: f.tiebreak });
       await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
       if (r.ok) finder.found(); else await finder.tryOtherMaps(f, lo, S.map.src, L);
     } catch (e) { console.warn('📍 ' + e.message); } finally { busy = false; }

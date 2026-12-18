@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  const VIA = { door: '🚪 through the door', hud: '🧭 status-bar map', memory: '🎮 game memory', ai: '🤖 AI picked the room', manual: '📍 you set it' };
   let live = null, S = null, results = [], pinKind = 'here', mode = 'view', current = null, here = null, drawHere = () => {};
 
   function form(box, U, onEdit) {
@@ -93,6 +94,28 @@
       sel.innerHTML = `<option value="">🔎 Pick automatically${r.auto ? ` (now: ${esc(r.auto)})` : ' (first game / video capture)'}</option>` + [...new Set((r.list || []).map(i => i.name).concat(HC.source ? [HC.source] : []))].map(n => { const i = (r.list || []).find(x => x.name === n); return `<option value="${esc(n)}" ${n === HC.source ? 'selected' : ''}>${esc(n)}${i ? ` — ${esc(i.kind.replace(/_/g, ' '))}` : ' (not in OBS now)'}</option>`; }).join('');
       $('.mgui-hsrc', hc).textContent = r.error ? '⚠ ' + r.error : '';
     }).catch(() => {});
+    // 🚪🧭🎮🤖 look-alike rooms (map-follow.js)
+    const FC = M.follow = Object.assign({}, D.follow || {}, M.follow || {});
+    hc.insertAdjacentHTML('beforeend', '<h4 class="mgui-sub">🚪 Look-alike rooms (Zelda dungeons and the like)</h4><p class="hint">One screen can match several rooms that look the same. These help the app tell which one you walked into.</p>');
+    hc.appendChild(F([{ p: 'doors', l: '🚪 Door tracking — watch the screen scroll into the next room', t: 'checkbox' }, { p: 'hud', l: '🧭 Read the dot on the game’s own little map (status bar)', t: 'checkbox' }]
+      .concat(U.AI_HERE === false ? [] : [{ p: 'aiPick', l: '🤖 When it still can’t tell, the AI picks the room (a model that can see pictures)', t: 'checkbox', full: true }])
+      .concat([{ p: 'fastSec', l: 'In look-alike rooms, look every (seconds)', t: 'number', min: 0.3, max: 3, step: 0.1 },
+        { p: 'mem', l: '🎮 Exact room from the game’s memory — RetroArch only (Settings → Network → Network Commands on)', t: 'checkbox', full: true, re: true },
+        { p: 'memHost', l: 'RetroArch’s computer (127.0.0.1 = this one)', show: o => o.mem }, { p: 'memPort', l: 'Network command port', t: 'number', min: 1, max: 65535, show: o => o.mem }]), FC));
+    if (FC.mem) {
+      hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><label>This game’s room address (hex)<input id="mg-maddr" placeholder="e.g. EB" style="width:90px"></label><label>Rooms per row<input id="mg-mw" type="number" min="1" max="256" value="16" style="width:70px"></label><button class="sm" id="mg-msave">💾 Save</button><button class="sm primary" id="mg-mtest">🔌 Test</button><button class="sm" id="mg-mforget">🗑 Line up again</button></div><div class="hint mgui-mstat"></div>`);
+      const mst = $('.mgui-mstat', hc), show = r => {
+        if (r.mem) { if (!$('#mg-maddr', hc).value) $('#mg-maddr', hc).value = r.mem.addr; $('#mg-mw', hc).value = r.mem.width; }
+        const rd = r.read || {}; mst.innerHTML = (r.mem ? `${r.mem.preset ? '✅ Built in for this game: ' + esc(r.mem.preset) + '. ' : r.mem.own ? 'Your address: $' + esc(r.mem.addr) + '. ' : ''}` : `No room address for ${esc(r.game || 'this game')} yet — type it above (from a RAM map of the game). `) +
+          (rd.err ? '⚠ ' + esc(rd.err) : rd.v != null ? `🎮 RetroArch says room <b>${rd.v}</b>. ` : '') +
+          (r.mem && rd.v != null ? (r.lined ? (r.pos ? '📍 Lined up with this map.' : 'Lined up with this map, but this room isn’t on it.') : '👉 Press <b>📍 I’m here</b> once to line it up with this map.') : '');
+      };
+      const mapi = (w, b) => api(w, b).then(show).catch(e => { mst.textContent = '⚠ ' + e.message; });
+      mapi('follow-state');
+      $('#mg-msave', hc).onclick = () => mapi('follow-mem', { addr: $('#mg-maddr', hc).value, width: +$('#mg-mw', hc).value || 16 });
+      $('#mg-mtest', hc).onclick = () => { mst.textContent = '🔌 Asking RetroArch…'; mapi('follow-test', { addr: $('#mg-maddr', hc).value }); };
+      $('#mg-mforget', hc).onclick = () => mapi('follow-forget');
+    }
     $('#mg-hforget', hc).onclick = () => run(() => api('here-forget'), 'Forgot your spot on this map');
     // 📍 I'm here: opens the map big in a window of its own, so the spot is one click away (no scrolling back up)
     const pickSpot = () => {
@@ -219,7 +242,7 @@
     }
     // 📍 the "you are here" marker on the preview (it moves without redrawing the rest)
     function hereDot() { const h = here; return h && S && S.map && h.map === S.map.url && h.x != null && (M.here || {}).enabled ? `<i class="k-me${h.lost ? ' lost' : ''}" title="📍 You are here (${Math.round((h.conf || 0) * 100)}% sure)" style="left:${h.x}%;top:${h.y}%"></i>` : ''; }
-    drawHere = () => { if (box.isConnected && S) { drawMarks(); const st = $('.mgui-hstat', box) || (() => { const e = document.createElement('span'); e.className = 'mgui-hstat hint'; $('.mgui-status', box).after(e); return e; })(); st.textContent = (M.here || {}).enabled && here && here.map === (S.map || {}).url ? (here.lost ? (here.x != null ? '📍 lost you — the faded marker is the last spot' : '📍 searching…') + (here.area ? ` · 🤖 ${here.area}` : '') : `📍 found you (${Math.round((here.conf || 0) * 100)}% sure)${here.area ? ` · 🤖 ${here.area}` : ''}`) : ''; } };
+    drawHere = () => { if (box.isConnected && S) { drawMarks(); const st = $('.mgui-hstat', box) || (() => { const e = document.createElement('span'); e.className = 'mgui-hstat hint'; $('.mgui-status', box).after(e); return e; })(); st.textContent = (M.here || {}).enabled && here && here.map === (S.map || {}).url ? (here.lost ? (here.x != null ? '📍 lost you — the faded marker is the last spot' : '📍 searching…') + (here.area ? ` · 🤖 ${here.area}` : '') : `📍 found you (${Math.round((here.conf || 0) * 100)}% sure)${VIA[here.via] ? ' · ' + VIA[here.via] : ''}${here.area ? ` · 🤖 ${here.area}` : ''}`) : ''; } };
     current = refresh; refresh();
     if (!live && typeof Live === 'function') { live = Live('/events'); live.addEventListener('map', () => { if (current && $('.mgui-status')) current(); }); }
   }
@@ -233,11 +256,11 @@
     if (!window.MapLocate) throw new Error('The map matcher didn’t load — reload the page.');
     if (!finder) finder = new MapLocate.Client('/js/map-locate.js');
     await finder.setMap(st.map.src);
-    return finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (here && here.map === f.map && here.hint) || f.hint });
+    return finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (here && here.map === f.map && here.hint) || f.hint, fast: f.fast, tiebreak: f.tiebreak });
   }
   async function loop() {
     const L = ((hs && hs.settings) || {}).here || {};
-    setTimeout(loop, Math.max(1, +L.every || 3) * 1000);
+    setTimeout(loop, window.MapLocate && MapLocate.delay ? MapLocate.delay(L) : Math.max(1, +L.every || 3) * 1000); // quicker while following you room to room
     if (busy || !L.enabled || !hs || document.hidden) return;
     if (!hs.map && L.scanMaps !== false && window.MapLocate) { busy = true; try { const f = await (await fetch('/api/map/frame?who=app&id=' + hid)).json(); if (!f.skip && f.img && !hs.map) { if (!finder) finder = new MapLocate.Client('/js/map-locate.js'); finder.misses = 99; await finder.tryOtherMaps(f, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB }, '', L); } } catch (e) { /* not now */ } finally { busy = false; } return; }
     if (!hs.visible || !hs.map) return;
