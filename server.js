@@ -1001,6 +1001,7 @@ const server = http.createServer(async (req, res) => {
           if (w === 'here') return sendJson(res, 200, G.report(body)); // 📍 what the page found
           if (w === 'here-test') return sendJson(res, 200, await G.frame('test', 'test', true));
           if (w === 'here-forget') { G.forgetHere(); return sendJson(res, 200, { ok: true }); }
+          if (w === 'name') { const g = G.game(); if (!g) throw new Error('No game is being tracked.'); if (String(body.name || '').trim()) G.rememberName(g, String(body.name)); else G.forgetName(g); G.emit(); return sendJson(res, 200, { ok: true }); }
           if (w === 'test-follow') { G.lastPresence = ''; await G.onPresence(String(body.text || '')); return sendJson(res, 200, { map: G.s.map, followed: G.s.followed }); }
           return sendJson(res, 404, { error: 'Unknown map action' });
         } catch (e) { return sendJson(res, 400, { error: e.message }); }
@@ -1022,6 +1023,7 @@ const server = http.createServer(async (req, res) => {
         if (body.updates) { delete body.updates.hasToken; if (typeof body.updates.token === 'string') { if (body.updates.token.startsWith('••')) delete body.updates.token; else body.updates.token = body.updates.token.trim(); } }
         const styles = body.alerts && Array.isArray(body.alerts.styles) ? body.alerts.styles.map(s => Defaults.makeStyle(s)) : null;
         delete body.huntLists; // changed only through /api/hunt
+        if (body.mapGuide) delete body.mapGuide.vgName; // the name VGMaps uses for a game: changed only through /api/map/name
         if (body.mapGuide) delete body.mapGuide.herePos; // 📍 spots found on each map: kept by the app (guide.js)
         if (body.alertVoice && typeof body.alertVoice.apiKey === 'string') { if (body.alertVoice.apiKey.startsWith('••')) delete body.alertVoice.apiKey; else body.alertVoice.apiKey = body.alertVoice.apiKey.trim(); }
         if (body.obs) { delete body.obs.hasPassword; if (typeof body.obs.password === 'string' && body.obs.password.startsWith('••')) delete body.obs.password; }

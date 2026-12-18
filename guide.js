@@ -18,6 +18,28 @@ const VGMAPS = (process.env.VGMAPS_URL || 'https://www.vgmaps.com').replace(/\/$
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 CheevoStudio';
 const norm = s => String(s || '').toLowerCase().replace(/&amp;/g, '&').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const squash = s => norm(s).replace(/^the /, '').replace(/\s/g, '');
+// Games that map sites list under another region's name: [RetroAchievements words, other name].
+const ALIASES = [['dragon quest', 'dragon warrior'], ['rockman', 'mega man'], ['rock man', 'mega man'], ['akumajou dracula', 'castlevania'], ['akumajo dracula', 'castlevania'],
+  ['biohazard', 'resident evil'], ['pocket monsters', 'pokemon'], ['street fighter zero', 'street fighter alpha'], ['bare knuckle', 'streets of rage'], ['hoshi no kirby', 'kirby'],
+  ['seiken densetsu 2', 'secret of mana'], ['seiken densetsu', 'final fantasy adventure'], ['ganbare goemon', 'legend of the mystical ninja'], ['zelda no densetsu', 'the legend of zelda'],
+  ['super mario bros 2', 'super mario bros the lost levels'], ['super mario usa', 'super mario bros 2'], ['contra spirits', 'contra iii'], ['probotector', 'contra'], ['gradius', 'nemesis'],
+  ['salamander', 'life force'], ['ninja ryukenden', 'ninja gaiden'], ['megami tensei', 'shin megami tensei'],
+  ['final fantasy iv', 'final fantasy ii'], ['final fantasy vi', 'final fantasy iii'], ['mother 2', 'earthbound'], ['mother', 'earthbound beginnings'], ['makaimura', 'ghosts n goblins'],
+  ['chou makaimura', 'super ghouls n ghosts'], ['shin megami tensei', 'megami tensei'], ['kaeru no tame ni', 'frog for whom the bell tolls']];
+const ROMAN = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+// All the names a game might be listed under: itself, known other-region names, 2 ↔ II, without a subtitle, each half of “A | B”.
+function titleVariants(title, loose) {
+  const base = String(title || '').replace(/\s*[[(].*$/, ''), out = new Set();
+  const add = t => { t = norm(t).replace(/^the /, ''); if (t) out.add(t); };
+  for (const part of base.split(/\s*\|\s*/)) { add(part); if (loose && /[:\-–]/.test(part)) add(part.split(/\s*[:\-–]\s*/)[0]); }
+  for (const n of [...out]) for (const [a, b] of ALIASES) { if (n.startsWith(a + ' ') || n === a) add(b + n.slice(a.length)); if (n.startsWith(b + ' ') || n === b) add(a + n.slice(b.length)); }
+  for (const t of [...out]) {
+    add(t.replace(/\b(\d{1,2})\b/g, (m, d) => ROMAN[+d] || m)); // 2 → ii
+    add(t.replace(/\b(i{1,3}|iv|v|vi{0,3}|ix|x)\b/g, m => String(ROMAN.indexOf(m)))); // ii → 2
+    const e = /^(.*\S)\s+(\d{1,2}|i{1,3}|iv|v|vi{0,3}|ix|x)$/.exec(t); if (e) add(e[1] + ' part ' + (/\d/.test(e[2]) ? e[2] : ROMAN.indexOf(e[2]))); // Dragon Warrior II → Dragon Warrior Part 2
+  }
+  return [...out].filter(t => t.length >= 2);
+}
 const decode = s => String(s || '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&copy;/g, '©').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
 
 // RetroAchievements console names → VGMaps atlas folders (used when the atlas index can't be read).
@@ -119,10 +141,15 @@ class Guide {
     return FOLDERS[key] || FOLDERS[key.split('/')[0]] || FOLDERS[norm(key)] || null;
   }
   // All maps VGMaps has for a game: [{ label, url, source, credit }].
-  async vgMaps(game) {
+  async vgMaps(game) { // the game's own names first; without the subtitle only when those find nothing
+    const l = await this.vgMapsFor(game, false);
+    return l.length || !/[:\-–]/.test(game.title || '') ? l : this.vgMapsFor(game, true);
+  }
+  async vgMapsFor(game, loose) {
     const folder = await this.vgFolder(game.console || ''); if (!folder) return [];
     const base = `${VGMAPS}/Atlas/${folder}/index.htm`, html = await this.page(base, 24), toks = this.tokens(html, base);
-    const want = squash(game.title.replace(/\s*[[(].*$/, '')), wantWords = norm(game.title.replace(/\s*[[(].*$/, '')).replace(/^the /, '');
+    const names = [].concat(game.names || [], titleVariants(game.title, loose)).map(t => norm(t).replace(/^the /, '')).filter(Boolean);
+    const wantSq = [...new Set(names.map(t => t.replace(/\s/g, '')))], first = wantSq[0] || '';
     // Sections start at "<Game> Maps ©"; an image link belongs to the last section heading before it.
     let cur = null; const out = [];
     for (let i = 0; i < toks.length; i++) {
@@ -130,8 +157,8 @@ class Guide {
       if (k.t === 'text') { const h = /^(.*?)\s*Maps\s*(©|\(c\)|$)/i.exec(k.v); if (h && h[1] && k.v.length < 160 && /Maps/.test(k.v)) cur = norm(h[1]).replace(/^the /, ''); continue; }
       if (k.t !== 'img') continue;
       const file = decodeURIComponent(k.href.split('/').pop() || ''), fsq = file.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const inSection = cur && (cur === wantWords || squash(cur) === want);
-      if (!inSection && !(want.length >= 5 && fsq.startsWith(want))) continue;
+      const inSection = cur && wantSq.includes(cur.replace(/\s/g, ''));
+      if (!inSection && !(first.length >= 5 && fsq.startsWith(first) && /^[^a-z0-9]/.test(file.toLowerCase().replace(/[^a-z0-9_ -]/g, '').slice(first.length) || '-'))) continue; // “SuperMetroid-…” but not “SuperMetroid2-…”
       let label = k.text && !/^\d+\s*x\s*\d+/.test(k.text) ? k.text : '';
       if (!label) { for (let j = i - 1; j >= 0 && j > i - 4; j--) if (toks[j].t === 'text' && !/^\d|kB|MB|PNG|GIF|ripped/i.test(toks[j].v)) { label = toks[j].v; break; } }
       if (!label) label = file.replace(/\.[a-z]+$/i, '').replace(/^[^-]*-/, '').replace(/[-_]+/g, ' ');
@@ -146,6 +173,9 @@ class Guide {
       out.push({ label: k.text || decodeURIComponent(k.href.split('/').pop()).replace(/\.[a-z]+(\?.*)?$/i, '').replace(/[-_]+/g, ' '), url: k.href.replace(/\/revision\/latest\/scale-to-width-down\/\d+/, '/revision/latest'), source: new URL(url).host, credit: 'map: ' + new URL(url).host });
     return dedupe(out).slice(0, 40);
   }
+  // The name VGMaps lists this game under, when it isn't RetroAchievements' name (kept per game).
+  rememberName(g, name) { this.c.vgName = this.c.vgName || {}; this.c.vgName[g.id] = String(name).trim().slice(0, 80); this.note(`Maps for ${g.title} are listed as “${this.c.vgName[g.id]}” — remembered.`); this.save(); }
+  forgetName(g) { if (this.c.vgName && g) { delete this.c.vgName[g.id]; this.save(); } }
   own(game) { const l = (this.c.maps || {})[game.id] || []; return l.filter(m => m && m.url).map(m => ({ label: m.label || 'Map', url: m.url, source: 'Yours', credit: m.credit || '' })); }
   // Maps for the current game, matching the words asked for (all of them when nothing is asked).
   async find(query) {
@@ -154,7 +184,16 @@ class Guide {
     if (!g) throw new Error('No game is being tracked.');
     const C = this.c, all = [], errors = [];
     if (C.sources.own !== false) all.push(...this.own(g));
-    if (C.sources.vgmaps !== false) { try { all.push(...await this.vgMaps(g)); } catch (e) { errors.push('VGMaps: ' + e.message); } }
+    if (C.sources.vgmaps !== false) {
+      const vgName = (C.vgName || {})[g.id], tryName = async names => { const l = await this.vgMaps(Object.assign({}, g, { names })); return l; };
+      try {
+        let l = await tryName(vgName ? [vgName] : []);
+        // Nothing under the game's name: the words typed may be the name VGMaps uses (“Dragon Warrior”) — remember it for this game.
+        if (!l.length && q && !vgName) { l = await tryName([q]); if (l.length) { this.rememberName(g, q); return rank(l, ''); } }
+        if (!l.length && C.sources.ai !== false && this.otherNames) { for (const n of await this.otherNames(g)) { l = await tryName([n]); if (l.length) { this.rememberName(g, n); break; } } }
+        all.push(...l);
+      } catch (e) { errors.push('VGMaps: ' + e.message); }
+    }
     if (!all.length && errors.length) throw new Error(errors.join(' · '));
     return rank(all, q);
   }
@@ -182,7 +221,7 @@ class Guide {
   }
 
   // ---------------------------------------------------------------- what's on the overlay
-  state() { const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined }); } // big per-game lists stay on the server
+  state() { const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; delete settings.vgName; const g = this.game(); return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined, vgName: g && this.c.vgName ? this.c.vgName[g.id] || '' : '' }); } // big per-game lists stay on the server
   emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); }
   show(map, opts) {
     opts = opts || {};
@@ -362,5 +401,5 @@ function rank(list, q) {
   return list.map(m => [score(m), m]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 
-Guide.DEFAULTS = DEFAULTS; Guide.pickSource = pickSource; Guide.rank = rank;
+Guide.titleVariants = titleVariants; Guide.DEFAULTS = DEFAULTS; Guide.pickSource = pickSource; Guide.rank = rank;
 module.exports = Guide;

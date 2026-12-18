@@ -47,13 +47,14 @@
 
     // ---------------------------------------------------------------- find
     const fc = card('🔎 Find a map', 'Searches your own maps for this game and VGMaps.com (full maps of retro games). Or paste the address of any web page with maps (a wiki page, a guide) to pick from its pictures.');
-    fc.insertAdjacentHTML('beforeend', `<div class="row wrap"><input id="mg-q" placeholder="e.g. maridia, world 2, dungeon 3 — or a web page address" style="flex:1;min-width:220px"><button class="sm primary" id="mg-go">🔎 Search</button><button class="sm" id="mg-all">📚 All maps for this game</button></div><div class="mgui-results"></div>`);
+    fc.insertAdjacentHTML('beforeend', `<div class="row wrap"><input id="mg-q" placeholder="e.g. maridia, world 2, dungeon 3 — or a web page address" style="flex:1;min-width:220px"><button class="sm primary" id="mg-go">🔎 Search</button><button class="sm" id="mg-all">📚 All maps for this game</button></div><div class="mgui-name hint"></div><div class="mgui-results"></div>`);
+    const drawName = () => { const el = $('.mgui-name', fc); if (!el) return; const n = S && S.vgName; el.innerHTML = n ? `VGMaps lists this game as <b>${esc(n)}</b>. <button class="sm" id="mg-name-x">✕ Use the RetroAchievements name</button>` : ''; const x = $('#mg-name-x', el); if (x) x.onclick = () => run(() => api('name', { name: '' })); };
     const search = async q => { const el = $('.mgui-results', fc); el.innerHTML = '<span class="hint">Searching…</span>'; try { const r = await api('find', { q }); results = r.results || []; drawResults(); } catch (e) { el.innerHTML = `<span class="hint">⚠ ${esc(e.message)}</span>`; } };
     $('#mg-go', fc).onclick = () => search($('#mg-q', fc).value); $('#mg-q', fc).onkeydown = e => { if (e.key === 'Enter') search(e.target.value); };
     $('#mg-all', fc).onclick = () => { $('#mg-q', fc).value = ''; search(''); };
     function drawResults() {
       const el = $('.mgui-results', fc);
-      el.innerHTML = results.length ? `<div class="hint">${results.length} map${results.length > 1 ? 's' : ''} — click one to put it on screen:</div>` + results.map((m, i) => `<button class="sm mgui-res${S && S.map && S.map.url === m.url ? ' on' : ''}" data-i="${i}" title="${esc(m.url)}">${esc(m.label)} <span class="hint">${esc(m.source)}</span></button>`).join('') : '<span class="hint">No maps found.</span>';
+      el.innerHTML = results.length ? `<div class="hint">${results.length} map${results.length > 1 ? 's' : ''} — click one to put it on screen:</div>` + results.map((m, i) => `<button class="sm mgui-res${S && S.map && S.map.url === m.url ? ' on' : ''}" data-i="${i}" title="${esc(m.url)}">${esc(m.label)} <span class="hint">${esc(m.source)}</span></button>`).join('') : `<span class="hint">No maps found. Map sites often use another region's name for a game (<i>Dragon Warrior</i> for <i>Dragon Quest</i>, <i>Mega Man</i> for <i>Rockman</i>) — type the name it's sold under in your country and press <b>Search</b>; it's remembered for this game.</span>`;
       $$('.mgui-res', el).forEach(b => b.onclick = () => run(() => api('open', { index: +b.dataset.i })));
     }
 
@@ -150,6 +151,7 @@
     // ---------------------------------------------------------------- live state
     async function refresh() {
       try { S = await (await fetch('/api/map')).json(); } catch (e) { return; }
+      drawName();
       if (!box.isConnected) return;
       const st = $('.mgui-status', box);
       const game = S.game ? `<b>${esc(S.game.title)}</b> (${esc(S.game.console || '')})` : 'No game tracked';
