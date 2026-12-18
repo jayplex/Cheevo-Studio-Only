@@ -50,8 +50,11 @@ module.exports = function (Guide) {
   // Go through the whole library (or one platform). Runs in the background; libState() shows the progress.
   P.libCheck = async function (only) {
     if (this.lib && this.lib.running) return this.libState();
-    const lb = this.o.lb && this.o.lb(), raCall = this.o.ra;
-    if (!lb || !lb.ready || !lb.games || !lb.games.length) throw new Error('Link your LaunchBox first (Setup → LaunchBox) — this goes through its game list.');
+    let lb = this.o.lb && this.o.lb(); const raCall = this.o.ra;
+    if (!lb || !lb.ready) { // the LaunchBox link is off: just read its game list for this (artwork stays off)
+      const { LaunchBox } = require('./launchbox.js'); lb = new LaunchBox(); try { lb.scan(((this.o.getConfig() || {}).launchbox || {}).dir || ''); } catch (e) { /* below */ }
+    }
+    if (!lb.ready || !lb.games || !lb.games.length) throw new Error((lb && lb.error) || 'No LaunchBox library found — set its folder in Setup → LaunchBox.');
     if (!raCall) throw new Error('RetroAchievements isn’t set up.');
     const byConsole = new Map(); // RetroAchievements console ID → the LaunchBox games on it
     const idOf = p => { p = String(p || '').toLowerCase(); for (const [id, names] of Object.entries(CONSOLES)) if (names.some(n => n.toLowerCase() === p)) return +id; return 0; };

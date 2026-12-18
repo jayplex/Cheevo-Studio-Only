@@ -47,3 +47,15 @@ test('📚 library check: every LaunchBox game, its RetroAchievements name and i
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(root, 'library-maps.json'), 'utf8')).rows.length, 4);
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('📚 library check reads the LaunchBox folder itself when the LaunchBox link (artwork) is off', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lib2-')), lbDir = path.join(root, 'LaunchBox');
+  fs.mkdirSync(path.join(lbDir, 'Data', 'Platforms'), { recursive: true });
+  fs.writeFileSync(path.join(lbDir, 'Data', 'Platforms', 'Nintendo Game Boy Color.xml'), `<?xml version="1.0"?><LaunchBox><Game><ID>a1</ID><Title>Lufia: The Legend Returns</Title><Platform>Nintendo Game Boy Color</Platform><ApplicationPath>x.gbc</ApplicationPath></Game></LaunchBox>`);
+  const g = new Guide({ root, getConfig: () => ({ launchbox: { enabled: false, dir: lbDir } }), state: () => ({}), broadcast() {}, lb: () => ({ ready: false, games: [] }), ra: async () => RA_GBC });
+  g.page = async u => /Atlas\/index/.test(u) ? '' : `<p>Lufia: The Legend Returns Maps</p><p>© 2001</p><a href="Lufia-TheLegendReturns-World.png">World</a>`;
+  await g.libCheck();
+  for (let i = 0; i < 50 && g.libState().running; i++) await new Promise(r => setTimeout(r, 20));
+  assert.deepStrictEqual(g.libState().rows.map(r => [r.title, r.maps]), [['Lufia: The Legend Returns', 1]]);
+  fs.rmSync(root, { recursive: true, force: true });
+});

@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.34.0",
+  "version": "1.34.1",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.34.1": "📚 The library check works with the LaunchBox link switched off — it just reads LaunchBox’s game list (artwork stays off).",
     "1.34.0": "📚 Map & guide → Which of my games have maps?: goes through your LaunchBox library, finds each game on RetroAchievements and runs the VGMaps search — a list of the games with maps (and which) and without, by system. Titles written “Legend of Zelda, The: …” are matched too.",
     "1.33.3": "🗺️ Maps with an apostrophe in their file name are found again (Link’s Awakening, Kirby’s…, Yoshi’s… — the link was cut off at the apostrophe).",
     "1.33.2": "🗺️ Game Boy and Game Boy Color games find their maps again (VGMaps keeps them in one folder, GB-GBC — the app was asking for a folder that doesn’t exist).",
