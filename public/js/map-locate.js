@@ -233,8 +233,24 @@
   // The game area, then locate() on it. m: the motion state for this page.
   function locateGame(map, frame, o, m) {
     o = o || {}; if (m) motionUpdate(m, frame);
-    const A = gameArea(frame, o, m), whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h;
-    const r = locate(map, frame, Object.assign({}, o, { box: whole ? null : A }));
+    const A = gameArea(frame, o, m), whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h, box = whole ? null : A;
+    // A status bar (score, health, time) isn't on the map: when the picture isn't found, try leaving out a strip at the top
+    // or bottom; the one that works is kept for this map.
+    const manual = +o.ignoreTop || +o.ignoreBottom, hudKey = o.mapKey || '';
+    const kept = !manual && m && m.hud && m.hud.key === hudKey ? m.hud : null;
+    let r = locate(map, frame, Object.assign({}, o, { box }, kept ? { ignoreTop: kept.t, ignoreBottom: kept.b } : {}));
+    if (kept) r.hud = { t: kept.t, b: kept.b };
+    if ((!r.ok || r.conf < 0.8) && !manual && o.autoHud !== false && !(m && m.hudPause > Date.now())) {
+      const base = r;
+      const tries = [[0.15, 0], [0.22, 0], [0, 0.18]].filter(([t, b]) => !kept || t !== kept.t || b !== kept.b);
+      if (kept) tries.unshift([0, 0]);
+      for (const [t, b] of tries) {
+        const q = locate(map, frame, Object.assign({}, o, { box, ignoreTop: t, ignoreBottom: b }));
+        if (q.conf > r.conf + (r === base ? 0.05 : 0)) { r = q; r.hud = { t, b }; } // a strip has to clearly help
+        if (r.ok && r.conf > 0.85) break;
+      }
+      if (m) { if (r !== base && r.ok && r.hud && (r.hud.t || r.hud.b)) m.hud = { key: hudKey, t: r.hud.t, b: r.hud.b }; else m.hudPause = Date.now() + 15000; }
+    }
     r.area = { x: Math.round(A.x / frame.w * 1000) / 10, y: Math.round(A.y / frame.h * 1000) / 10, w: Math.round(A.w / frame.w * 1000) / 10, h: Math.round(A.h / frame.h * 1000) / 10, how: A.how };
     return r;
   }
@@ -256,7 +272,7 @@
         if (m.type === 'map') { cur = { key: m.key, index: new MapIndex(m.map, m.scale, m.natW, m.natH) }; scope.postMessage({ id: m.id, ok: true }); }
         else if (m.type === 'small') { small.delete(m.key); small.set(m.key, new MapIndex(m.map, m.scale, m.natW, m.natH)); if (small.size > 30) small.delete(small.keys().next().value); scope.postMessage({ id: m.id, ok: true }); }
         else if (m.type === 'scan') scope.postMessage({ id: m.id, result: scanAll(small, m.keys, m.frame, m.opts, motion) });
-        else if (m.type === 'find') { if (!cur || cur.key !== m.key) throw new Error('map not loaded'); scope.postMessage({ id: m.id, result: locateGame(cur.index, m.frame, m.opts, motion) }); }
+        else if (m.type === 'find') { if (!cur || cur.key !== m.key) throw new Error('map not loaded'); scope.postMessage({ id: m.id, result: locateGame(cur.index, m.frame, Object.assign({ mapKey: cur.key }, m.opts), motion) }); }
       } catch (er) { scope.postMessage({ id: m.id, error: er.message }); }
     };
   }
@@ -277,7 +293,7 @@
       if (msg.type === 'scan') return Promise.resolve({ result: scanAll(this.smallL, msg.keys, msg.frame, msg.opts, this.motion = this.motion || {}) });
       if (msg.type === 'map') { this.local = { key: msg.key, index: new MapIndex(msg.map, msg.scale, msg.natW, msg.natH) }; return Promise.resolve({ ok: true }); }
       if (!this.local || this.local.key !== msg.key) return Promise.reject(new Error('map not loaded'));
-      return Promise.resolve({ result: locateGame(this.local.index, msg.frame, msg.opts, this.motion = this.motion || {}) });
+      return Promise.resolve({ result: locateGame(this.local.index, msg.frame, Object.assign({ mapKey: this.local.key }, msg.opts), this.motion = this.motion || {}) });
     }
     return new Promise((ok, no) => { const id = ++this.n; this.wait.set(id, { ok, no }); this.w.postMessage(Object.assign({ id }, msg), transfer || []); });
   };
@@ -325,9 +341,11 @@
     this.scanAt = Date.now();
     const post = (p, b) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
     const ml = (await post('/api/map/maps')).maps || []; if (ml.length < 2) return null;
-    const res = await this.scan(ml, f.img, opts), best = res[0], next = res[1];
+    const res = await this.scan(ml, f.img, opts), best = res[0];
     const minC = (+L.minConf || 0.6) + 0.05;
-    if (!best || !best.ok || best.conf < minC || best.key === current || (next && next.conf > best.conf - 0.04 && next.key !== current)) return { switched: false, conf: best ? best.conf : 0 }; // not clearly one map
+    const base = k => { const x = ml.find(mm => mm.src === k); return x ? String(x.label).replace(/\s*\([^)]*\)\s*/g, ' ').trim().toLowerCase() : k; }; // “Amazon” and “Amazon (Full)” are one place
+    const rival = best && res.find(q => q.key !== best.key && base(q.key) !== base(best.key));
+    if (!best || !best.ok || best.conf < minC || best.key === current || (rival && rival.conf > best.conf - 0.04 && rival.key !== current)) return { switched: false, conf: best ? best.conf : 0 }; // not clearly one map
     const m = ml.find(x => x.src === best.key); if (!m) return null;
     const r = await post('/api/map/open', { url: m.url, label: m.label, source: m.source, credit: m.credit, by: 'match' });
     this.misses = 0;

@@ -77,7 +77,7 @@ test('OBS sources: the game capture is picked automatically (audio left out)', a
 });
 test('frames go to one page at a time (an overlay before the app page), and the spot is kept per map', async () => {
   const { g, obs, cfg, events } = make(); await ready(obs);
-  assert.equal((await g.frame('overlay', 'a')).skip, true); // no map on screen yet
+  cfg.mapGuide.here.scanMaps = false; assert.equal((await g.frame('overlay', 'a')).skip, true); cfg.mapGuide.here.scanMaps = true; // no map on screen yet (and not looking for one)
   g.show({ label: 'Crateria', url: 'http://x/c.png' });
   const f = await g.frame('overlay', 'a');
   assert.ok(f.img.length > 1000 && f.source === 'RetroArch' && f.map === 'http://x/c.png' && f.console === 'SNES/Super Famicom');
@@ -145,4 +145,12 @@ test('not on the map on screen: the picture is checked against every map, and th
   const shotB = rgbGray(OBSMock.shot(other, { x: 300, y: 200, width: 320 }));
   const r = ML.scanAll(small, ['A', 'B'], shotB, { console: 'SNES/Super Famicom' }, {});
   assert.strictEqual(r[0].key, 'B'); assert.ok(r[0].ok && r[0].conf > 0.9); assert.ok(r[1].conf < r[0].conf - 0.1, JSON.stringify(r));
+});
+
+test('a status bar on the game screen (not on the map) is found and left out by itself, then kept for the map', () => {
+  const f = () => rgbGray(OBSMock.shot(map, { x: 600, y: 500, width: 320, hud: 40 }));
+  const plain = ML.locate(M, f(), { console: 'SNES/Super Famicom' });
+  const m = {}; const r = ML.locateGame(M, f(), { console: 'SNES/Super Famicom', mapKey: 'k' }, m);
+  assert.ok(r.ok, JSON.stringify(r)); assert.ok(r.conf > plain.conf); assert.ok(r.hud && r.hud.t > 0); assert.ok(m.hud && m.hud.key === 'k');
+  const r2 = ML.locateGame(M, f(), { console: 'SNES/Super Famicom', mapKey: 'k' }, m); assert.ok(r2.ok); assert.deepStrictEqual(r2.hud, r.hud);
 });

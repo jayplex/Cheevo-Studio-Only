@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.30.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.30.1. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -303,6 +303,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.30.1** — 🗺️ switching games no longer keeps the last game's map; the new game's map is found from your picture; a status bar on the game screen is left out by itself.
 - **1.30.0** — 📍 finds the right map from your game picture alone, when Rich Presence doesn't say where you are.
 - **1.29.2** — 🗺️ the map no longer ends up hidden after a restart.
 - **1.29.1** — Rich Presence updates within ~15 seconds, and the map follows it better (Knight's Capital of Science → Knight Man).

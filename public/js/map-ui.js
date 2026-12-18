@@ -220,7 +220,9 @@
   async function loop() {
     const L = ((hs && hs.settings) || {}).here || {};
     setTimeout(loop, Math.max(1, +L.every || 3) * 1000);
-    if (busy || !L.enabled || !hs || !hs.visible || !hs.map || document.hidden) return;
+    if (busy || !L.enabled || !hs || document.hidden) return;
+    if (!hs.map && L.scanMaps !== false && window.MapLocate) { busy = true; try { const f = await (await fetch('/api/map/frame?who=app&id=' + hid)).json(); if (!f.skip && f.img && !hs.map) { if (!finder) finder = new MapLocate.Client('/js/map-locate.js'); finder.misses = 99; await finder.tryOtherMaps(f, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB }, '', L); } } catch (e) { /* not now */ } finally { busy = false; } return; }
+    if (!hs.visible || !hs.map) return;
     busy = true;
     try {
       const f = await (await fetch('/api/map/frame?who=app&id=' + hid)).json();

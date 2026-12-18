@@ -250,14 +250,26 @@ class Guide {
   // ---------------------------------------------------------------- what's on the overlay
   // After a restart (an update): the map that was on screen for this game comes back. Kept per game in lastShown.
   restoreShown() {
-    const g = this.game(); if (!g || this.restoredFor === g.id) return; this.restoredFor = g.id;
+    const g = this.game(); if (!g || this.restoredFor === g.id) return;
+    if (this.restoredFor != null) { // another game: nothing of the last game's maps stays
+      Object.assign(this.s, { map: null, results: [], index: 0, followed: '', pins: [], guide: null, visible: false }); this.lastPresence = ''; this.jumpWait = null; this.hereFor();
+    }
+    this.restoredFor = g.id;
     const L = (this.c.lastShown || {})[g.id];
-    if (L && L.url && !this.s.map) { this.s.map = { label: L.label || 'Map', url: L.url, source: L.source || '', credit: L.credit || '', src: this.imgUrl(L.url) }; this.s.visible = !!L.visible; this.s.followed = L.followed != null ? String(L.followed) : 'restored'; this.hereFor(); }
+    if (L && L.url && !this.s.map && this.mapIsFor(L, g)) { this.s.map = { label: L.label || 'Map', url: L.url, source: L.source || '', credit: L.credit || '', src: this.imgUrl(L.url), gameId: g.id }; this.s.visible = !!L.visible; this.s.followed = L.followed != null ? String(L.followed) : 'restored'; this.hereFor(); }
+  }
+  // A saved map belongs to this game (entries from before 1.53.1 have no game id: their file name has to fit the game).
+  mapIsFor(L, g) {
+    if (L.gameId != null) return +L.gameId === +g.id;
+    if (L.source === 'Yours') return true;
+    const file = decodeURIComponent(String(L.url).split('/').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return titleVariants(g.title, true).concat((this.c.vgName || {})[g.id] || []).some(t => { const q = norm(t).replace(/\s/g, ''); return q.length >= 4 && file.startsWith(q); });
   }
   rememberShown() {
     const g = this.game(); if (!g) return;
+    if (this.s.map && this.s.map.gameId != null && +this.s.map.gameId !== +g.id) return;
     const all = this.c.lastShown = (this.c.lastShown && typeof this.c.lastShown === 'object') ? this.c.lastShown : {};
-    const m = this.s.map, cur = all[g.id], next = m ? { label: m.label, url: m.url, source: m.source || '', credit: m.credit || '', visible: !!this.s.visible, followed: this.s.followed || '' } : null;
+    const m = this.s.map, cur = all[g.id], next = m ? { label: m.label, url: m.url, source: m.source || '', credit: m.credit || '', visible: !!this.s.visible, followed: this.s.followed || '', gameId: g.id } : null;
     if (JSON.stringify(cur || null) === JSON.stringify(next)) return;
     if (next) { delete all[g.id]; all[g.id] = next; const ks = Object.keys(all); if (ks.length > 50) delete all[ks[0]]; } else delete all[g.id];
     this.save();
@@ -266,7 +278,7 @@ class Guide {
   emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); this.rememberShown(); }
   show(map, opts) {
     opts = opts || {};
-    if (map) { this.s.map = Object.assign({}, map, { src: this.imgUrl(map.url) }); if (!opts.keepView) this.s.view = { x: 50, y: 50, zoom: 1 }; if (!opts.keepPins) this.s.pins = []; this.hereFor(); }
+    if (map) { this.s.map = Object.assign({}, map, { src: this.imgUrl(map.url), gameId: (this.game() || {}).id }); if (!opts.keepView) this.s.view = { x: 50, y: 50, zoom: 1 }; if (!opts.keepPins) this.s.pins = []; this.hereFor(); }
     if (!this.s.map && !this.s.guide && !this.s.steps) throw new Error('Nothing to show yet — find a map first.');
     this.s.visible = true; this.emit(); this.rememberShown();
     clearTimeout(this.hideT); const sec = +this.c.showSec || 0; if (sec > 0 && !opts.stay) this.hideT = setTimeout(() => this.hide(), sec * 1000);
@@ -311,7 +323,7 @@ class Guide {
   // A picture of the game, for the page that matches. who: 'overlay' | 'preview' | 'app' | 'test'; id: that page.
   async frame(who, id, force) {
     const L = this.c.here, url = this.s.map && this.s.map.url;
-    if (!force && (!L.enabled || !url || !this.s.visible)) return { skip: true, why: 'off' }; // only while the map is on screen
+    if (!force && (!L.enabled || !((url && this.s.visible) || (!url && L.scanMaps !== false && this.game())))) return { skip: true, why: 'off' }; // only while the map is on screen
     const R = { overlay: 3, preview: 2, app: 1 }, ttl = Math.max(1, +L.every || 3) * 2000 + 3000, Le = this.lease;
     if (!force) {
       if (Le && Le.id !== id && Date.now() - Le.at < ttl && (R[Le.who] || 0) >= (R[who] || 0)) return { skip: true, why: 'busy' }; // another page is on it
@@ -369,7 +381,7 @@ class Guide {
     if (!hit || (this.s.map && this.s.map.url === hit.url && this.s.visible)) return;
     this.s.results = res; this.s.index = res.indexOf(hit); this.s.followed = hit.label;
     this.note(`Rich Presence says “${t}” → ${hit.label}`);
-    if (this.s.visible || C.follow === 'show') this.show(hit); else { this.s.map = Object.assign({}, hit, { src: this.imgUrl(hit.url) }); this.s.view = { x: 50, y: 50, zoom: 1 }; this.s.pins = []; this.hereFor(); this.emit(); }
+    if (this.s.visible || C.follow === 'show') this.show(hit); else { this.s.map = Object.assign({}, hit, { src: this.imgUrl(hit.url), gameId: (this.game() || {}).id }); this.s.view = { x: 50, y: 50, zoom: 1 }; this.s.pins = []; this.hereFor(); this.emit(); }
   }
 
   // ---------------------------------------------------------------- the RetroAchievements guide
