@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.28.3. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.28.4. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -183,7 +183,7 @@ On **All overlays** choose one style, **Cycle** (a different one each switch) or
 - **⚠️ Missable achievements** — the ones RetroAchievements marks missable, with ✅ for those you have.
 - **📍 You are here** (off until you turn it on) — puts a marker on the map where you are in the game. Every few seconds the app takes a small picture of your game from OBS and finds it on the map. **Works for 2D games whose maps are stitched from real screens** (Metroid, Zelda, Castlevania, Mega Man …), not 3D games. Needs OBS connected. Pick the OBS source with your game (or **Pick automatically**), and the console's screen size if **Auto** doesn't find you. Press **Test now** to see the picture and how sure it is. Choose the marker (dot, ring, your RA avatar, an emoji or a box), a trail, and whether the map keeps it in view. Shader / CRT filters make finding you harder. Stream Deck: `/api/map/here-toggle`.
 - **Stream Deck / hotkeys:** open `http://localhost:4747/api/map/next`, `/prev`, `/show`, `/hide`, `/step-next`, `/step-back`.
-- **Look:** side, middle, top, bottom or whole screen; size; dark / light / retro / see-through panels; border colour; corners; how it comes in; hide after a time; pan speed; pin style; which cards show.
+- **Look:** side, middle, top, bottom, or **Fill the whole source** — the cards and map fill the Browser source edge to edge, so you can make the source any size or shape (e.g. 700×900) and move, size and crop it in OBS; size; dark / light / retro / see-through panels; border colour; corners; how it comes in; hide after a time; pan speed; pin style; which cards show.
 
 ---
 
@@ -303,6 +303,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.28.4** — 🗺️ the map overlay can fill the whole Browser source, to size and crop it in OBS.
 - **1.28.3** — 🗺️ fixed: maps listed with a region tag (Final Fantasy V (J)) or two names are found.
 - **1.28.2** — 🗺️ fixed: maps of popular games on VGMaps (like Dragon Warrior) are found again.
 - **1.28.1** — 🗺️ maps are found for games listed under another region's name (Dragon Quest → Dragon Warrior).

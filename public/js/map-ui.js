@@ -136,7 +136,7 @@
 
     // ---------------------------------------------------------------- look, sources, Stream Deck
     const lc = card('🎨 Look', '');
-    lc.appendChild(F([{ p: 'position', l: 'Where', t: 'select', o: [['right', 'Right side'], ['left', 'Left side'], ['center', 'Middle'], ['top', 'Top'], ['bottom', 'Bottom'], ['full', 'Whole screen']] },
+    lc.appendChild(F([{ p: 'position', l: 'Where', t: 'select', o: [['right', 'Right side'], ['left', 'Left side'], ['center', 'Middle'], ['top', 'Top'], ['bottom', 'Bottom'], ['full', 'Fill the whole source (size and crop it in OBS)']] },
       { p: 'width', l: 'Width (% of screen)', t: 'number', min: 15, max: 100 }, { p: 'height', l: 'Map height (% of screen)', t: 'number', min: 15, max: 100 },
       { p: 'theme', l: 'Panels', t: 'select', o: [['dark', 'Dark'], ['light', 'Light'], ['retro', 'Retro green'], ['glass', 'See-through']] }, { p: 'border', l: 'Border colour', t: 'color' },
       { p: 'radius', l: 'Corners (px)', t: 'number', min: 0, max: 40 }, { p: 'anim', l: 'Comes in with', t: 'select', o: [['slide', 'Slide'], ['fade', 'Fade'], ['zoom', 'Zoom']] },
