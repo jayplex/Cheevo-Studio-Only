@@ -263,7 +263,7 @@ class Guide {
     this.save();
   }
   state() { this.restoreShown(); const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; delete settings.vgName; delete settings.lastShown; const g = this.game(); return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined, vgName: g && this.c.vgName ? this.c.vgName[g.id] || '' : '' }); } // big per-game lists stay on the server
-  emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); }
+  emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); this.rememberShown(); }
   show(map, opts) {
     opts = opts || {};
     if (map) { this.s.map = Object.assign({}, map, { src: this.imgUrl(map.url) }); if (!opts.keepView) this.s.view = { x: 50, y: 50, zoom: 1 }; if (!opts.keepPins) this.s.pins = []; this.hereFor(); }
@@ -360,6 +360,7 @@ class Guide {
   // ---------------------------------------------------------------- following Rich Presence
   // Called after every RetroAchievements check. When the presence text names one of this game's maps, it comes up.
   async onPresence(text) {
+    this.restoreShown(); // after a restart: the saved map first, then follow
     const C = this.c; if (!C.follow) return;
     const t = String(text || ''); if (!t || t === this.lastPresence) return; this.lastPresence = t;
     if (this.s.visible && this.s.followed === '' && this.s.map && C.followHold) return; // you picked a map yourself: leave it
