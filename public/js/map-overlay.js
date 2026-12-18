@@ -170,9 +170,11 @@
       if (f.skip || !f.img) { if (f.error) console.warn('📍 ' + f.error); return; }
       if (!S.map || f.map !== S.map.url) return;
       if (!finder) finder = new MapLocate.Client('/js/map-locate.js');
-      await finder.setMap(S.map.src);
+      const lo = { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB };
+      try { await finder.setMap(S.map.src); } catch (e) { finder.misses = 99; await finder.tryOtherMaps(f, lo, S.map.src, L); throw e; } // this map won't load: try the others
       const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint });
       await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
+      if (r.ok) finder.found(); else await finder.tryOtherMaps(f, lo, S.map.src, L);
     } catch (e) { console.warn('📍 ' + e.message); } finally { busy = false; }
   }
   setTimeout(look, 1500);

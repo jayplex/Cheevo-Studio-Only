@@ -240,12 +240,22 @@
   }
 
   // ---------------------------------------------------------------- Web Worker: { type:'map', key, map:{w,h,d}, scale, natW, natH } then { type:'find', key, frame, opts }
+  // Which of several maps the picture is on: { key → small MapIndex } kept (up to 30), each checked at every size.
+  const SCANPX = 1.5e6;
+  function scanAll(small, keys, frame, o, m) {
+    o = Object.assign({}, o || {}, { last: null }); if (m) motionUpdate(m, frame);
+    const A = gameArea(frame, o, m), whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h, out = [];
+    for (const k of keys) { const I = small.get(k); if (!I) continue; const r = locate(I, frame, Object.assign({}, o, { box: whole ? null : A })); out.push({ key: k, ok: r.ok, conf: r.conf || 0, x: r.x, y: r.y }); }
+    return out.sort((a, b) => b.conf - a.conf);
+  }
   function serve(scope) {
-    let cur = null; const motion = {};
+    let cur = null; const motion = {}, small = new Map();
     scope.onmessage = e => {
       const m = e.data || {};
       try {
         if (m.type === 'map') { cur = { key: m.key, index: new MapIndex(m.map, m.scale, m.natW, m.natH) }; scope.postMessage({ id: m.id, ok: true }); }
+        else if (m.type === 'small') { small.delete(m.key); small.set(m.key, new MapIndex(m.map, m.scale, m.natW, m.natH)); if (small.size > 30) small.delete(small.keys().next().value); scope.postMessage({ id: m.id, ok: true }); }
+        else if (m.type === 'scan') scope.postMessage({ id: m.id, result: scanAll(small, m.keys, m.frame, m.opts, motion) });
         else if (m.type === 'find') { if (!cur || cur.key !== m.key) throw new Error('map not loaded'); scope.postMessage({ id: m.id, result: locateGame(cur.index, m.frame, m.opts, motion) }); }
       } catch (er) { scope.postMessage({ id: m.id, error: er.message }); }
     };
@@ -262,6 +272,9 @@
   }
   Client.prototype.call = function (msg, transfer) {
     if (!this.w) { // same work, in this page
+      this.smallL = this.smallL || new Map();
+      if (msg.type === 'small') { this.smallL.set(msg.key, new MapIndex(msg.map, msg.scale, msg.natW, msg.natH)); return Promise.resolve({ ok: true }); }
+      if (msg.type === 'scan') return Promise.resolve({ result: scanAll(this.smallL, msg.keys, msg.frame, msg.opts, this.motion = this.motion || {}) });
       if (msg.type === 'map') { this.local = { key: msg.key, index: new MapIndex(msg.map, msg.scale, msg.natW, msg.natH) }; return Promise.resolve({ ok: true }); }
       if (!this.local || this.local.key !== msg.key) return Promise.reject(new Error('map not loaded'));
       return Promise.resolve({ result: locateGame(this.local.index, msg.frame, msg.opts, this.motion = this.motion || {}) });
@@ -288,6 +301,39 @@
     this.loading.catch(() => { if (this.key === src) { this.key = ''; this.loading = null; } });
     return this.loading;
   };
+  // Check the picture against several maps ([{ src }]) → [{ key: src, ok, conf, x, y }], best first. Maps are loaded small, once.
+  Client.prototype.scan = async function (list, frame, opts) {
+    this.smallKeys = this.smallKeys || new Set();
+    for (const mp of list) {
+      if (this.smallKeys.has(mp.src)) continue;
+      try {
+        const im = await loadImage(mp.src), W = im.naturalWidth, H = im.naturalHeight, s = Math.min(1, Math.sqrt(SCANPX / (W * H))), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+        const g = gray(pixels(im, w, h), w, h, true);
+        await this.call({ type: 'small', key: mp.src, map: g, scale: w / W, natW: W, natH: H }, [g.d.buffer]); this.smallKeys.add(mp.src);
+        if (this.smallKeys.size > 30) this.smallKeys.delete(this.smallKeys.values().next().value);
+      } catch (e) { /* a map that won't load is skipped */ }
+    }
+    const im = await loadImage(/^data:/.test(frame) ? frame : 'data:image/png;base64,' + frame), g = gray(pixels(im, im.naturalWidth, im.naturalHeight), im.naturalWidth, im.naturalHeight);
+    const r = await this.call({ type: 'scan', keys: list.map(m => m.src).filter(k => this.smallKeys.has(k)), frame: g, opts }, [g.d.buffer]);
+    return r.result;
+  };
+  // 📍 Not found on the map on screen a few times in a row: check the picture against all of this game's maps and bring up
+  // the one it's on (the app's own routes). At most every 10 s. → { switched, label, conf } | null
+  Client.prototype.tryOtherMaps = async function (f, opts, current, L) {
+    this.misses = (this.misses || 0) + 1;
+    if (L.scanMaps === false || this.misses < Math.max(1, +L.scanAfter || 3) || Date.now() - (this.scanAt || 0) < 10000) return null;
+    this.scanAt = Date.now();
+    const post = (p, b) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
+    const ml = (await post('/api/map/maps')).maps || []; if (ml.length < 2) return null;
+    const res = await this.scan(ml, f.img, opts), best = res[0], next = res[1];
+    const minC = (+L.minConf || 0.6) + 0.05;
+    if (!best || !best.ok || best.conf < minC || best.key === current || (next && next.conf > best.conf - 0.04 && next.key !== current)) return { switched: false, conf: best ? best.conf : 0 }; // not clearly one map
+    const m = ml.find(x => x.src === best.key); if (!m) return null;
+    const r = await post('/api/map/open', { url: m.url, label: m.label, source: m.source, credit: m.credit, by: 'match' });
+    this.misses = 0;
+    return { switched: !r.held, label: m.label, conf: best.conf };
+  };
+  Client.prototype.found = function () { this.misses = 0; };
   // frame: a data: URL or base64 PNG / JPG. → the result of locate()
   Client.prototype.find = async function (frame, opts) {
     if (!this.loading) throw new Error('no map');
@@ -298,5 +344,5 @@
     return r.result;
   };
 
-  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, gameArea, motionUpdate, MapIndex, serve, Client, NATIVE, MAXPX };
+  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, scanAll, gameArea, motionUpdate, MapIndex, serve, Client, NATIVE, MAXPX };
 });

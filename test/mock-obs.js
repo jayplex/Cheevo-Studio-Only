@@ -61,7 +61,7 @@ function shot(map, o) {
 
 // ---------------------------------------------------------------- the obs-websocket server
 function serve(port) {
-  const map = makeMap(42), mapPng = png(map), state = { pos: { x: 512, y: 448, hud: 0, stretch: 0, bars: 0 }, requests: [] };
+  let map2Png = null; const map = makeMap(42), mapPng = png(map), state = { pos: { x: 512, y: 448, hud: 0, stretch: 0, bars: 0 }, requests: [] };
   const inputs = [{ inputName: 'Mic/Aux', inputKind: 'wasapi_input_capture' }, { inputName: 'Webcam', inputKind: 'dshow_input' }, { inputName: 'RetroArch', inputKind: 'game_capture' }, { inputName: 'Chat text', inputKind: 'text_gdiplus_v2' }];
   const answer = (type, data) => {
     state.requests.push(type); if (state.requests.length > 200) state.requests.shift();
@@ -80,6 +80,7 @@ function serve(port) {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/map.png') { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(mapPng); }
+    if (u.pathname === '/map2.png') { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(map2Png || (map2Png = png(makeMap(7)))); } // another map (the player isn't on it)
     if (u.pathname === '/mock/pos') { for (const k of ['x', 'y', 'hud', 'stretch', 'bars']) if (u.searchParams.has(k)) state.pos[k] = +u.searchParams.get(k) || 0; }
     if (u.pathname === '/mock/pos' || u.pathname === '/mock/state') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(state)); }
     res.writeHead(404); res.end();

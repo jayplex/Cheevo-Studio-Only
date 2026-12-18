@@ -74,6 +74,7 @@
       <label>The game’s screen size<select id="mg-hnat">${NAT.map(n => `<option value="${n[0]}" ${n[0] === natSel ? 'selected' : ''}>${esc(n[1])}</option>`).join('')}</select></label></div>`);
     hc.appendChild(F([{ p: 'nativeW', l: 'Screen width in game pixels (0 = auto)', t: 'number', min: 0, max: 2048, re: true }, { p: 'nativeH', l: 'Screen height (0 = same shape as the capture)', t: 'number', min: 0, max: 2048, re: true },
       { p: 'every', l: 'Look every (seconds)', t: 'number', min: 1, max: 60 }, { p: 'minConf', l: 'How sure before moving the marker (0.3 – 0.95)', t: 'number', min: 0.3, max: 0.95, step: 0.05 },
+      { p: 'scanMaps', l: '🔁 Not found on this map? Check all of this game’s maps and switch to the one I’m on', t: 'checkbox' },
       { p: 'area', l: 'Where the game is in the capture', t: 'select', re: true, o: [['auto', '🔎 Find it (skips a bezel / border / side art — needs a few seconds of play)'], ['full', 'The whole capture (black bars trimmed)'], ['custom', '✂️ I’ll set the edges']] },
       { p: 'areaL', l: 'Cut from the left (%)', t: 'number', min: 0, max: 45, show: o => o.area === 'custom' }, { p: 'areaR', l: 'Cut from the right (%)', t: 'number', min: 0, max: 45, show: o => o.area === 'custom' },
       { p: 'areaT', l: 'Cut from the top (%)', t: 'number', min: 0, max: 45, show: o => o.area === 'custom' }, { p: 'areaB', l: 'Cut from the bottom (%)', t: 'number', min: 0, max: 45, show: o => o.area === 'custom' },
@@ -226,6 +227,8 @@
       if (f.skip || !f.img || f.map !== hs.map.url) return;
       const r = await matchFrame(f);
       await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
+      const L = ((hs && hs.settings) || {}).here || {};
+      if (r.ok) finder.found(); else await finder.tryOtherMaps(f, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB }, hs.map.src, L);
     } catch (e) { /* OBS not connected etc.: the Test button says why */ } finally { busy = false; }
   }
   if (typeof Live === 'function' && document.getElementById('tabs')) { // the app page (not the overlay)

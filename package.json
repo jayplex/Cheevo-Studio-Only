@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.29.2",
+  "version": "1.30.0",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -18,6 +18,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.30.0": "📍 Finds the right map even when Rich Presence doesn't say where you are: when your game picture isn't on the map on screen a few times in a row, it's checked against all of this game's maps, and the one it's on comes up with your pin (a map you picked yourself is left alone). Setting: 📍 You are here → 🔁 Check all of this game's maps.",
     "1.29.2": "Fix: 🗺️ the map on screen is saved whenever it changes (also when it follows Rich Presence), and after a restart the saved map comes back before following you — it no longer ends up hidden.",
     "1.29.1": "Rich Presence now updates in the app within about 15 seconds (its own quick check — Setup → “Check Rich Presence every”; it used to wait up to a minute and a half). 🗺️ The map follows Rich Presence better: “In Knight's Capital of Science” brings up the Knight Man map (the place's telling words are enough, plain maps before “(Enemies)” copies), and following keeps working after the app restarts.",
     "1.29.0": "📍 You are here: better detection — the app now finds where the game is inside your capture (it skips a bezel, border or side art by watching which part moves) and only matches that; or set the edges yourself. Test now shows the game area in a green box. A far, unsure jump has to be seen twice before the pin moves. New prominent marker: a big bouncing 📍 pin with a “YOU” label and a pulsing ring, plus an optional 🔦 spotlight that dims the map around you.",

@@ -138,3 +138,11 @@ test('a far, unsure jump must be seen twice before the pin moves; a sure one mov
   g.report({ map: 'http://x/c.png', ok: true, conf: 0.7, x: 6, y: 10, rect: { x: 4, y: 5, w: 3, h: 19 } }); assert.equal(g.hereState().x, 6, 'a small move is fine');
   obs.stop();
 });
+
+test('not on the map on screen: the picture is checked against every map, and the right one wins', () => {
+  const other = OBSMock.makeMap(7), O = new ML.MapIndex(rgbGray(other), 1);
+  const small = new Map([['A', M], ['B', O]]);
+  const shotB = rgbGray(OBSMock.shot(other, { x: 300, y: 200, width: 320 }));
+  const r = ML.scanAll(small, ['A', 'B'], shotB, { console: 'SNES/Super Famicom' }, {});
+  assert.strictEqual(r[0].key, 'B'); assert.ok(r[0].ok && r[0].conf > 0.9); assert.ok(r[1].conf < r[0].conf - 0.1, JSON.stringify(r));
+});
