@@ -24,7 +24,7 @@ const FOLDERS = {
   'genesis/mega drive': 'Genesis', 'master system': 'MasterSystem', 'game gear': 'GameGear', 'nintendo 64': 'N64', playstation: 'PSX', 'playstation 2': 'PS2',
   'pc engine/turbografx-16': 'TG16', 'pc engine cd/turbografx-cd': 'TG16', 'sega cd': 'SegaCD', '32x': '32X', saturn: 'Saturn', dreamcast: 'Dreamcast', 'nintendo ds': 'NDS',
   'atari 2600': 'Atari2600', 'atari 7800': 'Atari7800', 'atari lynx': 'Lynx', 'virtual boy': 'VirtualBoy', gamecube: 'GameCube', wonderswan: 'WonderSwan', 'neo geo pocket': 'NeoGeoPocket',
-  msx: 'MSX', 'apple ii': 'AppleII', colecovision: 'ColecoVision', intellivision: 'Intellivision', psp: 'PSP', '3do interactive multiplayer': '3DO', 'atari jaguar': 'Jaguar'
+  msx: 'MSX', 'apple ii': 'AppleII', colecovision: 'ColecoVision', intellivision: 'Intellivision', psp: 'PSP', '3do interactive multiplayer': '3DO', 'atari jaguar': 'Jaguar', 'playstation portable': 'PSP', 'nintendo 3ds': '3DS', 'neo geo cd': 'NeoGeoCD'
 };
 // Words in VGMaps' own console names, to find the folder in its atlas index.
 const CONSOLE_WORDS = {
@@ -100,6 +100,10 @@ class Guide {
     const words = CONSOLE_WORDS[key] || [key];
     const names = Object.entries(this.folderMap);
     for (const [name, folder] of names) if (words.includes(name)) return folder; // exact name first
+    // RetroAchievements leaves the maker out ("PlayStation Portable"); VGMaps doesn't ("Sony PlayStation Portable").
+    const bare = n => n.replace(/^(sony|nintendo|sega|nec|atari|snk|bandai|mattel|microsoft|philips|coleco|apple|commodore)\s+/, '');
+    const keys = [key, ...key.split('/')].map(k => norm(k)).filter(Boolean);
+    for (const [name, folder] of names) if (keys.includes(bare(name))) return folder;
     const near = names.filter(([name]) => words.some(w => name.startsWith(w))).sort((a, b) => a[0].length - b[0].length)[0]; // "nintendo game boy" before "… color"
     if (near) return near[1];
     return FOLDERS[key] || FOLDERS[key.split('/')[0]] || FOLDERS[norm(key)] || null;
