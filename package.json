@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.33.0",
+  "version": "1.33.1",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.33.1": "📏 Current target overlay: Auto-size (on) — the badge and text grow or shrink together to fill the panel, so short titles get big and long descriptions fit; adjusts to the OBS source size. Setting: How much of the panel to fill.",
     "1.33.0": "📐 Canvas size for every overlay: a picker at the top of each overlay’s settings (1920 × 1080, 1440p, 4K, 720p, vertical or your own size) — the preview and the OBS size follow it. ⚙ All overlays → 📐 Apply to all sets every overlay at once.",
     "1.32.3": "🔊 New built-in train sounds: steam whistle, choo-choo, locomotive bell, diesel horn, clickety-clack. “Your own file” pickers no longer stick out of the settings card.",
     "1.32.2": "📍 Finds the status bar by itself (rows that never change while you move room to room) and tries more sizes (Zelda’s too). Game art / a bezel around the game: the game area stays centred and the app also tries the NES / SNES pixel shape (8:7), keeping what works per map — nothing to set per game.",

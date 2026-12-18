@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.33.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.33.1. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -132,7 +132,7 @@ The overlays:
 
 | Overlay | URL | Shows |
 |---|---|---|
-| Current target | `/overlay/focus` | The achievement you're going for (see Focus tab) |
+| Current target | `/overlay/focus` | The achievement you're going for (see Focus tab). **📏 Auto-size** (on by default): the badge and text grow or shrink to fill the panel — short titles get big, long descriptions get smaller; *How much of the panel to fill* sets the room left around it. |
 | Recent unlocks | `/overlay/recent` | Your latest unlocks |
 | Achievement list | `/overlay/list` | Every badge in the set, with unlock animations |
 | User info | `/overlay/user` | Rank, points, RetroPoints… |
@@ -309,6 +309,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.33.1** — 📏 the Current target overlay sizes its badge and text to fill the panel.
 - **1.33.0** — 📐 a canvas size picker on every overlay, and one to set them all.
 - **1.32.3** — 🔊 new train sounds; file pickers fit the settings card.
 - **1.32.2** — 📍 status bars and the game’s shape inside side art are found by themselves.

@@ -255,6 +255,24 @@
     liveGhost = ghost;
     SwitchFX.play(kind, ghost, ov, { speed: st.speed });
   }
+  // 📏 Focus: the badge and text grow (or shrink) together to fill most of the panel — short titles get big, long
+  // descriptions get smaller and wrap. The font size / badge size settings are the starting point. o.autoFit: false = off.
+  function fitFocus(ov, o) {
+    const f = ov.querySelector('.focus'), pn = ov.querySelector('.panel');
+    if (!f || !pn) return;
+    if (o.autoFit === false) { f.classList.remove('fit'); f.style.removeProperty('--k'); return; }
+    f.classList.add('fit');
+    const fits = k => { f.style.setProperty('--k', k); return pn.scrollHeight <= pn.clientHeight + 1 && pn.scrollWidth <= pn.clientWidth + 1 && f.scrollWidth <= f.clientWidth + 1; };
+    let lo = 0.3, hi = 5;
+    if (!fits(lo)) { f.style.setProperty('--k', lo); return; }
+    for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+    const fill = Math.max(.5, Math.min(1, (+o.fitFill || 92) / 100)); // a little room to breathe
+    f.style.setProperty('--k', (lo * fill).toFixed(3));
+  }
+  let fitT = 0;
+  const refit = () => { clearTimeout(fitT); fitT = setTimeout(() => { const ov = root.firstElementChild; if (ov && type === 'focus' && config) fitFocus(ov, config.overlays.focus || {}); }, 60); };
+  addEventListener('resize', refit);
+  if (document.fonts) { document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', refit); document.fonts.ready.then(refit); }
   function render() {
     if (type === 'map') return; // map-overlay.js draws /overlay/map
     if (type === 'alerts' || !config || !state) return;
@@ -281,6 +299,7 @@
     if (firstPaint && html && window.SwitchFX && ((config.overlayFx || {}).onLoad)) { // also when the overlay first shows up (OBS scene change)
       const st = switchSettings(o); if (st.mode !== 'none') SwitchFX.play(SwitchFX.pick(st.mode, st.pool), null, ov, { speed: st.speed });
     }
+    if (type === 'focus') fitFocus(ov, o);
     firstPaint = false;
   }
 

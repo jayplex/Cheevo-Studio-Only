@@ -264,7 +264,7 @@
   function overlayDefaults() {
     const o = (extra) => Object.assign(JSON.parse(JSON.stringify(commonOverlay)), extra);
     return {
-      focus: o({ showSet: true, mode: 'manual', showBadge: true, badgeSize: 96, showPoints: true, showDescription: true, heading: 'Current target', size: '640x160' }),
+      focus: o({ autoFit: true, fitFill: 92, showSet: true, mode: 'manual', showBadge: true, badgeSize: 96, showPoints: true, showDescription: true, heading: 'Current target', size: '640x160' }),
       recent: o({ showSet: true, max: 8, autoScroll: true, scrollSec: 20, showDate: true, showDescription: true, badgeSize: 56, heading: 'Recent unlocks', size: '520x600' }),
       list: o({ showTitle: true, showCount: true, sets: 'grouped', badgeSize: 48, gap: 6, sort: 'display', showLocked: true, grayscaleLocked: true, unlockedBorder: 'ra', ubHardcore: '#e5b143', ubSoftcore: '#b8c0cc', ubWidth: 3, ubGlow: false, highlightRecent: true, autoScroll: true, scrollSec: 40, panel: false, size: '520x400',
         unlockMotion: 'pop', unlockEffect: 'burst', unlockMove: 'fly', unlockMoveWhen: 'after', unlockEffect2: 'none', unlockText: '+{points}', unlockTextColor: '', unlockColor: '', unlockColors: '', unlockSpeed: 1, unlockSize: 1, particleCount: 24,
