@@ -107,3 +107,34 @@ test('mock OBS answers GetSourceScreenshot with a real PNG of the map', async ()
   try { const r = await s.request('GetSourceScreenshot', { sourceName: 'RetroArch', imageFormat: 'png', imageWidth: 200 }); const b = Buffer.from(r.imageData.split(',')[1], 'base64'); assert.equal(b.readUInt32BE(16), 200); assert.equal(b.slice(1, 4).toString(), 'PNG'); }
   finally { s.close(); }
 });
+
+test('a bezel around the game (static side art): the moving game picture is found and only that is matched', () => {
+  // 16:9 capture: 4:3 game in the middle (scaled 256×224 SNES screen), busy static artwork on both sides
+  const bezel = (g, x0) => { let k = 7; const W = g.w, H = g.h; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < x0 || x >= W - x0) { k = (k * 16807) % 2147483647; g.d[y * W + x] = ((x >> 3) + (y >> 3)) % 2 ? 40 + (k % 120) : 200 - (k % 60); } return g; };
+  const frameAt = (x, y) => { const s = rgbGray(OBSMock.shot(map, { x, y, width: 240 })); // 240×210 game picture
+    const W = 373, H = s.h, off = Math.round((W - s.w) / 2), g = { w: W, h: H, d: new Float32Array(W * H) };
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < s.w; xx++) g.d[yy * W + off + xx] = s.d[yy * s.w + xx];
+    return bezel(g, off); };
+  const m = {}; let r;
+  const spots = [[500, 400], [520, 400], [540, 410], [560, 410], [580, 420]];
+  for (const [x, y] of spots) r = ML.locateGame(M, frameAt(x, y), { console: 'SNES/Super Famicom' }, m);
+  assert.strictEqual(r.area.how, 'movement'); assert.ok(Math.abs(r.area.x - 100 * 66 / 373) < 3 && Math.abs(r.area.w - 100 * 240 / 373) < 4, JSON.stringify(r.area));
+  near(r, 580 + 128, 420 + 112, 6);
+  // without the game area the bezel spoils it
+  const bad = ML.locate(M, frameAt(580, 420), { console: 'SNES/Super Famicom' }); assert.ok(!bad.ok || Math.abs(bad.cx - 708) > 6 || bad.conf < r.conf);
+  // custom edges
+  const A = ML.gameArea(frameAt(580, 420), { area: 'custom', areaL: 10, areaR: 20 }); assert.strictEqual(A.how, 'custom'); assert.strictEqual(A.x, 37);
+});
+
+test('a far, unsure jump must be seen twice before the pin moves; a sure one moves at once', async () => {
+  const { g, obs } = make(); await ready(obs);
+  g.show({ label: 'Crateria', url: 'http://x/c.png' });
+  g.report({ map: 'http://x/c.png', ok: true, conf: 0.9, x: 20, y: 80, rect: { x: 19, y: 75, w: 3, h: 19 } });
+  g.report({ map: 'http://x/c.png', ok: true, conf: 0.74, x: 48, y: 82, rect: { x: 47, y: 75, w: 3, h: 19 } });
+  assert.equal(g.hereState().x, 20); assert.equal(g.hereState().lost, false, 'held, not lost');
+  g.report({ map: 'http://x/c.png', ok: true, conf: 0.75, x: 48.5, y: 82, rect: { x: 47, y: 75, w: 3, h: 19 } });
+  assert.equal(g.hereState().x, 48.5);
+  g.report({ map: 'http://x/c.png', ok: true, conf: 0.95, x: 5, y: 10, rect: { x: 4, y: 5, w: 3, h: 19 } }); assert.equal(g.hereState().x, 5);
+  g.report({ map: 'http://x/c.png', ok: true, conf: 0.7, x: 6, y: 10, rect: { x: 4, y: 5, w: 3, h: 19 } }); assert.equal(g.hereState().x, 6, 'a small move is fine');
+  obs.stop();
+});

@@ -135,8 +135,54 @@
   // console, ignoreTop, ignoreBottom (0..0.5 of the screen: a status bar that isn't on the map), last: { cx, cy, tw, th }
   // (map px, from the previous find), minConf }. → { ok, conf, x, y (centre, % of the map), rect (% of the map),
   // size: { tw, th } (map px, the whole screen), cx, cy, near, ambiguous, tried, ms }
+  // ---------------------------------------------------------------- where the game picture is inside the capture
+  // Captures often have a bezel / side art / a border around the game. The bezel never changes and the game does, so the
+  // pixels that change between frames show where the game is. motion: { w, h, prev, hits, frames } kept between frames.
+  function motionUpdate(m, F) {
+    if (!m.prev || m.w !== F.w || m.h !== F.h) { m.w = F.w; m.h = F.h; m.prev = F.d.slice(); m.hits = new Uint16Array(F.w * F.h); m.frames = 0; return m; }
+    let changed = 0;
+    for (let i = 0; i < F.d.length; i++) if (Math.abs(F.d[i] - m.prev[i]) > 10) { if (m.hits[i] < 65535) m.hits[i]++; changed++; }
+    if (changed > F.d.length * 0.002) m.frames++; // a frame where something moved
+    m.prev = F.d.slice();
+    return m;
+  }
+  const ASPECT = { 'game boy': 10 / 9, 'game boy color': 10 / 9, 'game boy advance': 3 / 2, 'game gear': 10 / 9, 'nintendo ds': 4 / 3, 'atari lynx': 160 / 102, 'neo geo pocket': 160 / 152, 'wonderswan': 224 / 144, 'virtual boy': 384 / 224, 'playstation portable': 16 / 9 };
+  // → { x, y, w, h } in frame pixels (the part to match) and how it was found.
+  function gameArea(F, o, m) {
+    o = o || {};
+    const A = o.area || 'auto';
+    if (A === 'custom') {
+      const l = clampP(o.areaL), r = clampP(o.areaR), t = clampP(o.areaT), b = clampP(o.areaB);
+      const x = Math.round(F.w * l / 100), y = Math.round(F.h * t / 100), w = Math.max(8, Math.round(F.w * (100 - l - r) / 100)), h = Math.max(8, Math.round(F.h * (100 - t - b) / 100));
+      return { x, y, w: Math.min(w, F.w - x), h: Math.min(h, F.h - y), how: 'custom' };
+    }
+    const tb = trim(F).box; // black bars off
+    if (A === 'full') return Object.assign({ how: 'full' }, tb);
+    const asp = ASPECT[String(o.console || '').toLowerCase()] || (o.nativeW && o.nativeH && o.nativeW / o.nativeH < 1.25 ? o.nativeW / o.nativeH : 4 / 3);
+    if (tb.w / tb.h <= asp * 1.12) return Object.assign({ how: 'whole' }, tb); // the capture is (about) the game's shape: nothing around it
+    // wider than the game: find the moving columns
+    let L = -1, R = -1, T = -1, B = -1;
+    if (m && m.hits && m.w === F.w && m.h === F.h && m.frames >= 2) {
+      const need = Math.max(1, Math.round(m.frames * 0.05)), colN = new Uint16Array(F.w), rowN = new Uint16Array(F.h);
+      for (let y = tb.y; y < tb.y + tb.h; y++) for (let x = tb.x; x < tb.x + tb.w; x++) if (m.hits[y * F.w + x] >= need) { colN[x]++; rowN[y]++; }
+      const minC = Math.max(1, tb.h * 0.01), minR = Math.max(1, tb.w * 0.005);
+      for (let x = tb.x; x < tb.x + tb.w; x++) if (colN[x] >= minC) { if (L < 0) L = x; R = x; }
+      for (let y = tb.y; y < tb.y + tb.h; y++) if (rowN[y] >= minR) { if (T < 0) T = y; B = y; }
+    }
+    const h = tb.h, w = Math.min(tb.w, Math.round(h * asp));
+    if (L < 0) return { x: Math.round(tb.x + (tb.w - w) / 2), y: tb.y, w, h, how: 'centre (waiting for movement)' };
+    // the game box: game-shaped, as tall as the capture, around what moves (wider movement than that: use the movement itself)
+    const mw = R - L + 1;
+    if (mw > w * 0.6) return { x: L, y: tb.y, w: mw, h, how: 'movement' }; // it scrolled across most of the game: its edges are the game's edges
+    const cx = (L + R) / 2, x = Math.round(Math.max(tb.x, Math.min(tb.x + tb.w - w, cx - w / 2)));
+    return { x, y: tb.y, w, h, how: 'movement' };
+  }
+  const clampP = v => Math.max(0, Math.min(45, +v || 0));
+
   function locate(map, frame, o) {
     o = o || {}; const t0 = Date.now(), minConf = o.minConf != null ? +o.minConf : 0.6, b = map.scale;
+    let G = null;
+    if (o.box) { G = o.box; frame = crop(frame, G.x, G.y, G.w, G.h); } // only the game picture (no bezel / border)
     const tr = o.trim === false ? { img: frame } : trim(frame), F = tr.img;
     const top = Math.max(0, Math.min(0.45, +o.ignoreTop || 0)), bot = Math.max(0, Math.min(0.45, +o.ignoreBottom || 0));
     const P = crop(F, 0, F.h * top, F.w, F.h * (1 - top - bot)); // the play area (without the status bar)
@@ -184,15 +230,23 @@
       rect: { x: pct((best.cx - best.pw / 2) / W), y: pct((best.cy - best.ph / 2) / H), w: pct(best.pw / W), h: pct(best.ph / H) },
       size: { tw: Math.round(best.tw), th: Math.round(best.th) }, near: !!best.near, ambiguous: !!best.ambiguous, tried, ms: Date.now() - t0 };
   }
+  // The game area, then locate() on it. m: the motion state for this page.
+  function locateGame(map, frame, o, m) {
+    o = o || {}; if (m) motionUpdate(m, frame);
+    const A = gameArea(frame, o, m), whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h;
+    const r = locate(map, frame, Object.assign({}, o, { box: whole ? null : A }));
+    r.area = { x: Math.round(A.x / frame.w * 1000) / 10, y: Math.round(A.y / frame.h * 1000) / 10, w: Math.round(A.w / frame.w * 1000) / 10, h: Math.round(A.h / frame.h * 1000) / 10, how: A.how };
+    return r;
+  }
 
   // ---------------------------------------------------------------- Web Worker: { type:'map', key, map:{w,h,d}, scale, natW, natH } then { type:'find', key, frame, opts }
   function serve(scope) {
-    let cur = null;
+    let cur = null; const motion = {};
     scope.onmessage = e => {
       const m = e.data || {};
       try {
         if (m.type === 'map') { cur = { key: m.key, index: new MapIndex(m.map, m.scale, m.natW, m.natH) }; scope.postMessage({ id: m.id, ok: true }); }
-        else if (m.type === 'find') { if (!cur || cur.key !== m.key) throw new Error('map not loaded'); scope.postMessage({ id: m.id, result: locate(cur.index, m.frame, m.opts) }); }
+        else if (m.type === 'find') { if (!cur || cur.key !== m.key) throw new Error('map not loaded'); scope.postMessage({ id: m.id, result: locateGame(cur.index, m.frame, m.opts, motion) }); }
       } catch (er) { scope.postMessage({ id: m.id, error: er.message }); }
     };
   }
@@ -210,7 +264,7 @@
     if (!this.w) { // same work, in this page
       if (msg.type === 'map') { this.local = { key: msg.key, index: new MapIndex(msg.map, msg.scale, msg.natW, msg.natH) }; return Promise.resolve({ ok: true }); }
       if (!this.local || this.local.key !== msg.key) return Promise.reject(new Error('map not loaded'));
-      return Promise.resolve({ result: locate(this.local.index, msg.frame, msg.opts) });
+      return Promise.resolve({ result: locateGame(this.local.index, msg.frame, msg.opts, this.motion = this.motion || {}) });
     }
     return new Promise((ok, no) => { const id = ++this.n; this.wait.set(id, { ok, no }); this.w.postMessage(Object.assign({ id }, msg), transfer || []); });
   };
@@ -244,5 +298,5 @@
     return r.result;
   };
 
-  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, MapIndex, serve, Client, NATIVE, MAXPX };
+  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, gameArea, motionUpdate, MapIndex, serve, Client, NATIVE, MAXPX };
 });

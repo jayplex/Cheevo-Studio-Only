@@ -308,3 +308,6 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
 .mgui-hframe { width: 192px; max-width: 40%; image-rendering: pixelated; border-radius: 6px; border: 1px solid rgba(255,255,255,.15); }
 .mgui-hres { flex: 1; min-width: 200px; }
 .mgui-hstat { display: block; margin-top: 2px; }
+
+/* 📍 Test now: the game area found in the capture */
+.mgui-hpic{position:relative;display:inline-block;line-height:0;overflow:hidden}.mgui-harea{position:absolute;display:none;border:2px solid #39ff7a;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}

@@ -74,9 +74,12 @@
       <label>The game’s screen size<select id="mg-hnat">${NAT.map(n => `<option value="${n[0]}" ${n[0] === natSel ? 'selected' : ''}>${esc(n[1])}</option>`).join('')}</select></label></div>`);
     hc.appendChild(F([{ p: 'nativeW', l: 'Screen width in game pixels (0 = auto)', t: 'number', min: 0, max: 2048, re: true }, { p: 'nativeH', l: 'Screen height (0 = same shape as the capture)', t: 'number', min: 0, max: 2048, re: true },
       { p: 'every', l: 'Look every (seconds)', t: 'number', min: 1, max: 60 }, { p: 'minConf', l: 'How sure before moving the marker (0.3 – 0.95)', t: 'number', min: 0.3, max: 0.95, step: 0.05 },
+      { p: 'area', l: 'Where the game is in the capture', t: 'select', re: true, o: [['auto', '🔎 Find it (skips a bezel / border / side art — needs a few seconds of play)'], ['full', 'The whole capture (black bars trimmed)'], ['custom', '✂️ I’ll set the edges']] },
+      { p: 'areaL', l: 'Cut from the left (%)', t: 'number', min: 0, max: 45, show: o => o.area === 'custom' }, { p: 'areaR', l: 'Cut from the right (%)', t: 'number', min: 0, max: 45, show: o => o.area === 'custom' },
+      { p: 'areaT', l: 'Cut from the top (%)', t: 'number', min: 0, max: 45, show: o => o.area === 'custom' }, { p: 'areaB', l: 'Cut from the bottom (%)', t: 'number', min: 0, max: 45, show: o => o.area === 'custom' },
       { p: 'ignoreTop', l: 'Status bar at the top (% of the screen, not on the map)', t: 'number', min: 0, max: 45 }, { p: 'ignoreBottom', l: 'Status bar at the bottom (%)', t: 'number', min: 0, max: 45 },
-      { p: 'marker', l: 'Marker', t: 'select', o: [['dot', '🔴 Pulsing dot'], ['ring', '⭕ Ring'], ['avatar', '🙂 My RetroAchievements picture'], ['emoji', '😀 An emoji'], ['box', '⬜ Box around the screen']], re: true },
-      { p: 'emoji', l: 'Emoji', show: o => o.marker === 'emoji' }, { p: 'color', l: 'Marker colour', t: 'color' }, { p: 'size', l: 'Marker size (px)', t: 'number', min: 10, max: 80 },
+      { p: 'marker', l: 'Marker', t: 'select', o: [['pin', '📍 Big pin with a label (bounces)'], ['dot', '🔴 Pulsing dot'], ['ring', '⭕ Ring'], ['avatar', '🙂 My RetroAchievements picture'], ['emoji', '😀 An emoji'], ['box', '⬜ Box around the screen']], re: true },
+      { p: 'emoji', l: 'Emoji', show: o => o.marker === 'emoji' }, { p: 'label', l: 'Label on the pin (empty = none)', show: o => (o.marker || 'pin') === 'pin' }, { p: 'spotlight', l: '🔦 Spotlight — dim the map around me', t: 'checkbox' }, { p: 'color', l: 'Marker colour', t: 'color' }, { p: 'size', l: 'Marker size (px)', t: 'number', min: 10, max: 90 },
       { p: 'trail', l: 'Trail of where I’ve been', t: 'checkbox' }, { p: 'trailLen', l: 'Trail length (spots)', t: 'number', min: 2, max: 60 },
       { p: 'follow', l: 'Keep me in view (the map pans along)', t: 'checkbox' }, { p: 'screens', l: 'How much to show around me (game screens wide)', t: 'number', min: 1.5, max: 20, step: 0.5 },
       { p: 'searching', l: 'Show “📍 searching…” while I’m not found', t: 'checkbox' }], HC));
@@ -94,10 +97,13 @@
       const out = $('.mgui-htest', hc); out.textContent = '📸 Taking a picture of the game…';
       try {
         const f = await api('here-test');
-        out.innerHTML = `<div class="row wrap mgui-hrow"><img class="mgui-hframe" src="data:image/png;base64,${f.img}" alt=""><div class="mgui-hres">From <b>${esc(f.source)}</b>. ${S && S.map ? 'Looking for it on the map…' : 'Show a map first to look for it.'}</div></div>`;
+        out.innerHTML = `<div class="row wrap mgui-hrow"><div class="mgui-hpic"><img class="mgui-hframe" src="data:image/png;base64,${f.img}" alt=""><i class="mgui-harea"></i></div><div class="mgui-hres">From <b>${esc(f.source)}</b>. ${S && S.map ? 'Looking for it on the map…' : 'Show a map first to look for it.'}</div></div>`;
         if (!S || !S.map) return;
         const t0 = performance.now(), r = await matchFrame(f);
-        $('.mgui-hres', out).innerHTML = `From <b>${esc(f.source)}</b>. ` + (r.ok ? `✅ Found you at <b>${r.x}% · ${r.y}%</b> of the map — <b>${Math.round(r.conf * 100)}%</b> sure (screen = ${r.size.tw}×${r.size.th} map pixels, ${Math.round(performance.now() - t0)} ms).`
+        const ar = r.area, box = $('.mgui-harea', out);
+        if (ar && box) Object.assign(box.style, { left: ar.x + '%', top: ar.y + '%', width: ar.w + '%', height: ar.h + '%', display: 'block' });
+        const areaTxt = ar ? ` <span class="hint">Game picture: the green box (${esc(ar.how)}).</span>` : '';
+        $('.mgui-hres', out).innerHTML = `From <b>${esc(f.source)}</b>.${areaTxt} ` + (r.ok ? `✅ Found you at <b>${r.x}% · ${r.y}%</b> of the map — <b>${Math.round(r.conf * 100)}%</b> sure (screen = ${r.size.tw}×${r.size.th} map pixels, ${Math.round(performance.now() - t0)} ms).`
           : `❌ Not found${r.conf ? ` — best guess only ${Math.round(r.conf * 100)}% sure (needs ${Math.round((+HC.minConf || 0.6) * 100)}%)` : ''}. ${esc(r.why || 'Is this map the area you’re in? Is it a 2D map stitched from game screens? Try setting the screen size or the status bar.')}`);
         await api('here', Object.assign({ map: f.map }, r));
       } catch (e) { out.textContent = '⚠ ' + e.message; }
@@ -208,7 +214,7 @@
     if (!window.MapLocate) throw new Error('The map matcher didn’t load — reload the page.');
     if (!finder) finder = new MapLocate.Client('/js/map-locate.js');
     await finder.setMap(st.map.src);
-    return finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, last: (here && here.map === f.map && here.hint) || f.hint });
+    return finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (here && here.map === f.map && here.hint) || f.hint });
   }
   async function loop() {
     const L = ((hs && hs.settings) || {}).here || {};

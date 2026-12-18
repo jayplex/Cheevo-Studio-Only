@@ -44,6 +44,14 @@
   .mg-me .em{font-size:calc(var(--ms)*1.2);line-height:1;filter:drop-shadow(0 2px 3px #000)}
   .mg-me .bx{transform:none;border:3px solid var(--mc);border-radius:4px;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 14px var(--mc);animation:mg-glow 1.4s ease-in-out infinite alternate}
   .mg-me.lost .bx{animation:none}@keyframes mg-glow{from{opacity:.55}to{opacity:1}}
+  .mg-me .pn{transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;z-index:2;animation:mg-bob 1.1s ease-in-out infinite}
+  .mg-me .pn b{font:800 calc(var(--ms)*.5)/1 Rubik,'Segoe UI',sans-serif;color:#fff;background:var(--mc);border:2px solid #fff;border-radius:99px;padding:.18em .55em;margin-bottom:2px;white-space:nowrap;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 18px var(--mc);letter-spacing:.04em;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+  .mg-me .pn svg{width:calc(var(--ms)*1.25);height:calc(var(--ms)*1.6);filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 10px var(--mc)) drop-shadow(0 4px 4px rgba(0,0,0,.6));overflow:visible}
+  .mg-me .gr{width:calc(var(--ms)*1.6);height:calc(var(--ms)*.7);border-radius:50%;border:3px solid var(--mc);box-shadow:0 0 0 2px rgba(0,0,0,.5),0 0 14px var(--mc);animation:mg-ground 1.4s ease-out infinite}
+  .mg-me.pin.lost{opacity:.65}.mg-me.pin.lost .pn{animation:none}.mg-me.pin.lost .gr{animation:none;opacity:.5}.mg-me.pin.lost .pn b::after{content:' ?'}
+  @keyframes mg-bob{0%,100%{margin-top:0}50%{margin-top:calc(var(--ms)*-.35)}}
+  @keyframes mg-ground{0%{transform:translate(-50%,-50%) scale(.6);opacity:1}100%{transform:translate(-50%,-50%) scale(1.8);opacity:0}}
+  .mg-spot{position:absolute;inset:0;pointer-events:none;z-index:1;transition:background .6s}
   .mg-trail{position:absolute;inset:0;pointer-events:none}.mg-trail i{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--mc,#ff4f6b);border:1px solid rgba(0,0,0,.6)}
   .mg-bar .sk{font-weight:600;font-size:13px;opacity:.85;animation:mg-glow 1s ease-in-out infinite alternate}`;
   document.head.appendChild(css);
@@ -128,14 +136,22 @@
   const mine = () => H && S && S.map && H.map === S.map.url && H.x != null && (S.settings || {}).here && S.settings.here.enabled ? H : null;
   function drawMe(box, tx, ty, sw, sh, o) {
     const el = box.querySelector('.mg-me'), tr = box.querySelector('.mg-trail'), me = mine(), L = o.here || {};
-    if (!me) { el.innerHTML = ''; el.dataset.k = ''; tr.innerHTML = ''; trailKey = ''; return; }
-    const kind = ['dot', 'ring', 'avatar', 'emoji', 'box'].includes(L.marker) ? (L.marker === 'avatar' && !me.avatar ? 'dot' : L.marker) : 'dot';
-    el.className = 'mg-me ' + kind + (me.lost ? ' lost' : ''); el.style.setProperty('--mc', L.color || '#ff4f6b'); el.style.setProperty('--ms', Math.max(10, Math.min(80, +L.size || 26)) + 'px');
-    const k = kind + '|' + (kind === 'avatar' ? me.avatar : kind === 'emoji' ? L.emoji : '');
-    if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = kind === 'avatar' ? `<span class="av"><img src="${esc(me.avatar)}" alt=""></span>` : kind === 'emoji' ? `<span class="em">${esc(L.emoji || '🎮')}</span>` : kind === 'box' ? '<span class="bx"></span>' : '<i></i>'; }
+    let spot = el.parentNode && el.parentNode.querySelector('.mg-spot');
+    if (!spot && el.parentNode) { spot = document.createElement('div'); spot.className = 'mg-spot'; el.parentNode.insertBefore(spot, el); }
+    if (!me) { el.innerHTML = ''; el.dataset.k = ''; tr.innerHTML = ''; trailKey = ''; if (spot) spot.style.background = 'none'; return; }
+    const kind = ['pin', 'dot', 'ring', 'avatar', 'emoji', 'box'].includes(L.marker) ? (L.marker === 'avatar' && !me.avatar ? 'pin' : L.marker) : 'pin';
+    el.className = 'mg-me ' + kind + (me.lost ? ' lost' : ''); el.style.setProperty('--mc', L.color || '#ff4f6b'); el.style.setProperty('--ms', Math.max(10, Math.min(90, +L.size || 40)) + 'px');
+    const label = String(L.label == null ? 'YOU' : L.label).replace(/\{name\}/g, ((S && S.objective && S.objective.user) || '')).slice(0, 24);
+    const k = kind + '|' + (kind === 'avatar' ? me.avatar : kind === 'emoji' ? L.emoji : kind === 'pin' ? label : '');
+    const PIN = '<svg viewBox="0 0 24 32"><path d="M12 1C6 1 1.5 5.6 1.5 11.4 1.5 19.3 12 31 12 31s10.5-11.7 10.5-19.6C22.5 5.6 18 1 12 1z" fill="var(--mc)" stroke="#fff" stroke-width="2"/><circle cx="12" cy="11.5" r="4.2" fill="#fff"/></svg>';
+    if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = kind === 'pin' ? `<span class="gr"></span><span class="pn">${label ? `<b>${esc(label)}</b>` : ''}${PIN}</span>` : kind === 'avatar' ? `<span class="av"><img src="${esc(me.avatar)}" alt=""></span>` : kind === 'emoji' ? `<span class="em">${esc(L.emoji || '🎮')}</span>` : kind === 'box' ? '<span class="bx"></span>' : '<i></i>'; }
     const c = el.firstElementChild, X = p => tx + p / 100 * sw, Y = p => ty + p / 100 * sh;
     if (kind === 'box' && me.rect) Object.assign(c.style, { left: X(me.rect.x) + 'px', top: Y(me.rect.y) + 'px', width: me.rect.w / 100 * sw + 'px', height: me.rect.h / 100 * sh + 'px' });
-    else Object.assign(c.style, { left: X(me.x) + 'px', top: Y(me.y) + 'px' });
+    else for (const ch of el.children) Object.assign(ch.style, { left: X(me.x) + 'px', top: Y(me.y) + 'px' });
+    if (spot) { // 🔦 spotlight: the rest of the map dimmed around you
+      const r = Math.max(60, me.rect ? Math.max(me.rect.w / 100 * sw, me.rect.h / 100 * sh) * 0.75 : 110);
+      spot.style.background = L.spotlight ? `radial-gradient(circle at ${X(me.x)}px ${Y(me.y)}px, transparent ${r}px, rgba(0,0,0,${me.lost ? .3 : .55}) ${r * 1.9}px)` : 'none';
+    }
     const T = L.trail !== false ? (me.trail || []).slice(0, -1) : [], tk = JSON.stringify([T, Math.round(tx), Math.round(ty), Math.round(sw), L.color]);
     if (tk !== trailKey) { trailKey = tk; tr.style.setProperty('--mc', L.color || '#ff4f6b'); tr.innerHTML = T.map((p, i) => `<i style="left:${X(p.x)}px;top:${Y(p.y)}px;opacity:${(0.15 + 0.6 * (i + 1) / T.length).toFixed(2)}"></i>`).join(''); }
   }
@@ -155,7 +171,7 @@
       if (!S.map || f.map !== S.map.url) return;
       if (!finder) finder = new MapLocate.Client('/js/map-locate.js');
       await finder.setMap(S.map.src);
-      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, last: (H && H.map === f.map && H.hint) || f.hint });
+      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint });
       await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
     } catch (e) { console.warn('📍 ' + e.message); } finally { busy = false; }
   }

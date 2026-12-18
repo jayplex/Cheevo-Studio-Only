@@ -66,8 +66,8 @@ const DEFAULTS = {
   guideCard: true, guideChars: 600, stepsCard: true, pinStyle: 'pulse', maps: {},
   // 📍 You are here. source: OBS source of the game ('' = pick automatically); nativeW/H: the game's screen size (0 = auto);
   // ignoreTop/Bottom: % of the screen that's a status bar (not on the map).
-  here: { enabled: false, source: '', every: 3, nativeW: 0, nativeH: 0, minConf: 0.6, marker: 'dot', emoji: '🎮', color: '#ff4f6b', size: 26, trail: true, trailLen: 15,
-    follow: true, screens: 4, searching: true, ignoreTop: 0, ignoreBottom: 0 },
+  here: { enabled: false, source: '', every: 3, nativeW: 0, nativeH: 0, minConf: 0.6, marker: 'pin', emoji: '🎮', color: '#ff4f6b', size: 40, label: 'YOU', spotlight: false, trail: true, trailLen: 15,
+    follow: true, screens: 4, searching: true, ignoreTop: 0, ignoreBottom: 0, area: 'auto', areaL: 0, areaR: 0, areaT: 0, areaB: 0 },
   herePos: {} // kept by the app: herePos[gameId][mapUrl] = the last spot found (the settings form never overwrites it)
 };
 
@@ -313,7 +313,13 @@ class Guide {
   report(r) {
     r = r || {}; const L = this.c.here, url = this.s.map && this.s.map.url;
     if (!url || r.map !== url) return { ok: false, stale: true }; // the map changed while it was looking
-    const H = this.hereState(), ok = !!r.ok && isFinite(+r.x) && isFinite(+r.y) && +r.conf >= (+L.minConf || 0);
+    const H = this.hereState(); let ok = !!r.ok && isFinite(+r.x) && isFinite(+r.y) && +r.conf >= (+L.minConf || 0);
+    // a far jump that isn't very sure has to be seen twice in a row before the pin moves (a look-alike room elsewhere)
+    if (ok && !H.lost && H.x != null && +r.conf < 0.85) {
+      const far = Math.abs(+r.x - H.x) > Math.max(3, (+(r.rect || {}).w || 3) * 2) || Math.abs(+r.y - H.y) > Math.max(3, (+(r.rect || {}).h || 3) * 2);
+      if (far) { const P = this.jumpWait; if (!P || Math.abs(P.x - r.x) > 2 || Math.abs(P.y - r.y) > 2) { this.jumpWait = { x: +r.x, y: +r.y }; ok = false; r = Object.assign({}, r, { held: true }); } else this.jumpWait = null; }
+      else this.jumpWait = null;
+    }
     H.conf = Math.round((+r.conf || 0) * 1000) / 1000; H.at = Date.now();
     if (ok) {
       const x = clamp(r.x), y = clamp(r.y), last = H.trail[H.trail.length - 1];
@@ -321,7 +327,7 @@ class Guide {
       Object.assign(H, { x, y, lost: false, rect: r.rect ? { x: clamp(r.rect.x), y: clamp(r.rect.y), w: clamp(r.rect.w), h: clamp(r.rect.h) } : null });
       if (r.size && +r.size.tw > 0) H.hint = { cx: Math.round(+r.cx || 0), cy: Math.round(+r.cy || 0), tw: Math.round(+r.size.tw), th: Math.round(+r.size.th) };
       this.fails = 0; this.rememberHere(H);
-    } else { H.lost = true; this.fails++; }
+    } else if (!r.held) { H.lost = true; this.fails++; }
     delete H.avatar; this.s.here = H; this.emitHere();
     return { ok, fails: this.fails };
   }
