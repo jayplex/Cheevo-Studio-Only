@@ -1046,7 +1046,7 @@ const server = http.createServer(async (req, res) => {
         if (body.updates) { delete body.updates.hasToken; if (typeof body.updates.token === 'string') { if (body.updates.token.startsWith('••')) delete body.updates.token; else body.updates.token = body.updates.token.trim(); } }
         const styles = body.alerts && Array.isArray(body.alerts.styles) ? body.alerts.styles.map(s => Defaults.makeStyle(s)) : null;
         delete body.huntLists; // changed only through /api/hunt
-        if (body.mapGuide) { delete body.mapGuide.vgName; delete body.mapGuide.lastShown; } // the map on screen per game: kept by the app
+        if (body.mapGuide) { delete body.mapGuide.vgName; delete body.mapGuide.lastShown; delete body.mapGuide.zoom; } // the map on screen per game: kept by the app
         if (body.mapGuide) delete body.mapGuide.vgName; // the name VGMaps uses for a game: changed only through /api/map/name
         if (body.mapGuide) delete body.mapGuide.heatData; // 💀🏆 marks on the maps: kept by the app (map-heat.js)
         if (body.mapGuide) delete body.mapGuide.herePos; // 📍 spots found on each map: kept by the app (guide.js)

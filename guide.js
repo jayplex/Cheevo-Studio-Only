@@ -94,7 +94,7 @@ class Guide {
   constructor(o) {
     this.o = o; this.cacheDir = path.join(o.root, 'map-cache');
     this.pages = new Map(); this.guides = new Map(); this.folderMap = null;
-    this.s = { visible: false, map: null, results: [], index: 0, view: { x: 50, y: 50, zoom: 1 }, pins: [], guide: null, steps: null, at: 0, followed: '' };
+    this.s = { visible: false, map: null, results: [], index: 0, view: { x: 50, y: 50, zoom: Math.max(1, Math.min(12, +((this.o.getConfig().mapGuide || {}).zoom) || 1)) }, pins: [], guide: null, steps: null, at: 0, followed: '' };
     this.lastPresence = ''; this.hideT = null; this.lease = null; this.frameHit = null; this.inputs = null; this.fails = 0; this.posSavedAt = 0;
   }
   get c() {
@@ -278,7 +278,7 @@ class Guide {
   emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); this.rememberShown(); }
   show(map, opts) {
     opts = opts || {};
-    if (map) { this.s.map = Object.assign({}, map, { src: this.imgUrl(map.url), gameId: (this.game() || {}).id }); if (!opts.keepView) this.s.view = { x: 50, y: 50, zoom: 1 }; if (!opts.keepPins) this.s.pins = []; this.hereFor(); }
+    if (map) { this.s.map = Object.assign({}, map, { src: this.imgUrl(map.url), gameId: (this.game() || {}).id }); if (!opts.keepView) this.s.view = this.freshView(); if (!opts.keepPins) this.s.pins = []; this.hereFor(); }
     if (!this.s.map && !this.s.guide && !this.s.steps) throw new Error('Nothing to show yet — find a map first.');
     this.s.visible = true; this.emit(); this.rememberShown();
     clearTimeout(this.hideT); const sec = +this.c.showSec || 0; if (sec > 0 && !opts.stay) this.hideT = setTimeout(() => this.hide(), sec * 1000);
@@ -296,7 +296,12 @@ class Guide {
     this.s.index = (this.s.index + dir + this.s.results.length) % this.s.results.length;
     return this.show(this.s.results[this.s.index]);
   }
-  view(v) { Object.assign(this.s.view, v || {}); this.s.view.zoom = Math.max(1, Math.min(12, +this.s.view.zoom || 1)); this.emit(); return this.s.view; }
+  view(v) {
+    const z0 = this.s.view.zoom; Object.assign(this.s.view, v || {}); this.s.view.zoom = Math.max(1, Math.min(12, +this.s.view.zoom || 1));
+    if (v && v.zoom != null && this.s.view.zoom !== z0) { this.c.zoom = this.s.view.zoom; clearTimeout(this.zoomSaveT); this.zoomSaveT = setTimeout(() => this.save(), 1500); } // remembered for the next map (and restarts)
+    this.emit(); return this.s.view;
+  }
+  freshView() { return { x: 50, y: 50, zoom: Math.max(1, Math.min(12, +this.c.zoom || 1)) }; } // a new map keeps your zoom
   pins(list) { this.s.pins = (Array.isArray(list) ? list : []).slice(0, 20).map(p => ({ x: +p.x, y: +p.y, label: String(p.label || '').slice(0, 60), kind: p.kind || 'here' })); this.emit(); return this.s.pins; }
 
   // ---------------------------------------------------------------- 📍 you are here
@@ -381,7 +386,7 @@ class Guide {
     if (!hit || (this.s.map && this.s.map.url === hit.url && this.s.visible)) return;
     this.s.results = res; this.s.index = res.indexOf(hit); this.s.followed = hit.label;
     this.note(`Rich Presence says “${t}” → ${hit.label}`);
-    if (this.s.visible || C.follow === 'show') this.show(hit); else { this.s.map = Object.assign({}, hit, { src: this.imgUrl(hit.url), gameId: (this.game() || {}).id }); this.s.view = { x: 50, y: 50, zoom: 1 }; this.s.pins = []; this.hereFor(); this.emit(); }
+    if (this.s.visible || C.follow === 'show') this.show(hit); else { this.s.map = Object.assign({}, hit, { src: this.imgUrl(hit.url), gameId: (this.game() || {}).id }); this.s.view = this.freshView(); this.s.pins = []; this.hereFor(); this.emit(); }
   }
 
   // ---------------------------------------------------------------- the RetroAchievements guide
