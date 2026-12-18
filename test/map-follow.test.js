@@ -48,6 +48,16 @@ test('locate() lists every look-alike room as a candidate', () => {
   assert.ok(n.cands.some(c => Math.abs(c.x - 37.5) < 2 && Math.abs(c.y - 50) < 2), 'and the room you came from');
 });
 
+test('📺 side art around an NES game shown 8:7, with a status bar: found, and the status bar is spotted by watching', () => {
+  const OBS = require('./mock-obs.js'), mp = OBS.makeMap(42), gy = img => { const d = new Float32Array(img.w * img.h); for (let i = 0; i < d.length; i++) d[i] = (img.d[i * 3] * 77 + img.d[i * 3 + 1] * 150 + img.d[i * 3 + 2] * 29) / 256; return { w: img.w, h: img.h, d }; };
+  const I = new ML.MapIndex(gy(mp), 1), bez = new Float32Array(320 * 180).map((_, i) => 60 + ((i * 37) % 97));
+  const cap = (px, py, dot) => { const out = new Float32Array(bez), gw = 235, x0 = Math.round((320 - gw) / 2); for (let y = 0; y < 180; y++) for (let x = 0; x < gw; x++) { const sy = y / 180 * 224, sx = x / gw * 256; let v; if (sy < 56) { v = sy > 10 && sy < 40 && sx > 16 && sx < 80 ? 40 : 0; if (Math.abs(sx - (20 + dot * 16)) < 3 && Math.abs(sy - 24) < 3) v = 170; } else { const i = (Math.min(mp.h - 1, Math.round(py + sy - 56)) * mp.w + Math.min(mp.w - 1, Math.round(px + sx))) * 3; v = (mp.d[i] * 77 + mp.d[i + 1] * 150 + mp.d[i + 2] * 29) / 256; } out[y * 320 + x0 + x] = v; } return { w: 320, h: 180, d: out }; };
+  const m = {}; let r;
+  [[300, 200], [310, 200], [556, 200], [556, 368], [800, 368]].forEach(([x, y], i) => { r = ML.locateGame(I, cap(x, y, i), { console: 'NES/Famicom', mapKey: 'k' }, m); assert.ok(r.ok && Math.abs(r.x - (x + 128) / mp.w * 100) < 1 && Math.abs(r.y - (y + 84) / mp.h * 100) < 1.5, `frame ${i}: ${r.x},${r.y}`); });
+  assert.ok(r.hud && r.hud.t > 0.15, 'status bar left out');
+  const hr = ML.hudRows(m, cap(800, 368, 4), { x: 43, y: 0, w: 235, h: 180 }); assert.ok(hr && hr[0] > 0.18 && hr[0] < 0.27 && !hr[1], 'watched rows: ' + JSON.stringify(hr));
+});
+
 // ---------------------------------------------------------------- the app side
 const cx = c => 12.5 + 25 * c, cy = r => Math.round((100 / 6 + 100 / 3 * r) * 10) / 10;
 const ALL = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) ALL.push({ x: cx(c), y: cy(r), conf: 0.9 });

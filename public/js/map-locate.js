@@ -158,7 +158,7 @@
     }
     const tb = trim(F).box; // black bars off
     if (A === 'full') return Object.assign({ how: 'full' }, tb);
-    const asp = ASPECT[String(o.console || '').toLowerCase()] || (o.nativeW && o.nativeH && o.nativeW / o.nativeH < 1.25 ? o.nativeW / o.nativeH : 4 / 3);
+    const asp = +o.aspect || ASPECT[String(o.console || '').toLowerCase()] || (o.nativeW && o.nativeH && o.nativeW / o.nativeH < 1.25 ? o.nativeW / o.nativeH : 4 / 3);
     if (tb.w / tb.h <= asp * 1.12) return Object.assign({ how: 'whole' }, tb); // the capture is (about) the game's shape: nothing around it
     // wider than the game: find the moving columns
     let L = -1, R = -1, T = -1, B = -1;
@@ -170,12 +170,13 @@
       for (let y = tb.y; y < tb.y + tb.h; y++) if (rowN[y] >= minR) { if (T < 0) T = y; B = y; }
     }
     const h = tb.h, w = Math.min(tb.w, Math.round(h * asp));
-    if (L < 0) return { x: Math.round(tb.x + (tb.w - w) / 2), y: tb.y, w, h, how: 'centre (waiting for movement)' };
+    if (L < 0) return { x: Math.round(tb.x + (tb.w - w) / 2), y: tb.y, w, h, how: 'centre (waiting for movement)', guess: true, asp };
     // the game box: game-shaped, as tall as the capture, around what moves (wider movement than that: use the movement itself)
     const mw = R - L + 1;
     if (mw > w * 0.6) return { x: L, y: tb.y, w: mw, h, how: 'movement' }; // it scrolled across most of the game: its edges are the game's edges
-    const cx = (L + R) / 2, x = Math.round(Math.max(tb.x, Math.min(tb.x + tb.w - w, cx - w / 2)));
-    return { x, y: tb.y, w, h, how: 'movement' };
+    // side art / bezels are usually centred: keep the game box in the middle unless the movement reaches outside it
+    const mid = Math.round(tb.x + (tb.w - w) / 2), x = L >= mid && R <= mid + w ? mid : Math.round(Math.max(tb.x, Math.min(tb.x + tb.w - w, L < mid ? L : R - w + 1)));
+    return { x, y: tb.y, w, h, how: 'movement', guess: true, asp };
   }
   const clampP = v => Math.max(0, Math.min(45, +v || 0));
 
@@ -236,25 +237,58 @@
       cands: best.ambiguous && best.cands && best.cands.length > 1 ? best.cands.map(q => ({ x: pct(q.cx / W), y: pct(q.cy / H), cx: Math.round(q.cx), cy: Math.round(q.cy), conf: Math.round(q.s * 1000) / 1000 })) : undefined };
   }
   // The game area, then locate() on it. m: the motion state for this page.
-  function locateGame(map, frame, o, m) {
-    o = o || {}; if (m) motionUpdate(m, frame);
-    const A = gameArea(frame, o, m), whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h, box = whole ? null : A;
-    // A status bar (score, health, time) isn't on the map: when the picture isn't found, try leaving out a strip at the top
-    // or bottom; the one that works is kept for this map.
-    const manual = +o.ignoreTop || +o.ignoreBottom, hudKey = o.mapKey || '';
+  // The status bar, found by watching: rows at the top / bottom of the game that hardly ever change while the rows under
+  // them do (walking into a new room changes the whole play area, not the bar). → [top, bottom] (fractions) | null
+  function hudRows(m, F, A) {
+    if (!m || !m.hits || m.w !== F.w || m.h !== F.h || m.frames < 3) return null;
+    const tb = trim(crop(F, A.x, A.y, A.w, A.h)).box, y0 = A.y + tb.y, x0 = A.x + tb.x, rows = [];
+    for (let y = y0; y < y0 + tb.h; y++) { let n = 0; for (let x = x0; x < x0 + tb.w; x++) if (m.hits[y * F.w + x]) n++; rows.push(n / tb.w); }
+    const med = rows.slice().sort((a, b) => a - b)[rows.length >> 1]; if (!(med >= 0.08)) return null; // the play area hasn't changed enough yet
+    const quiet = v => v < med * 0.3; let t = 0, b = 0;
+    while (t < rows.length && quiet(rows[t])) t++;
+    while (b < rows.length && quiet(rows[rows.length - 1 - b])) b++;
+    const ft = Math.round(t / rows.length * 1000) / 1000, fb = Math.round(b / rows.length * 1000) / 1000;
+    const out = [ft >= 0.08 && ft <= 0.4 ? ft : 0, fb >= 0.08 && fb <= 0.4 ? fb : 0];
+    return out[0] || out[1] ? out : null;
+  }
+  // locate() in the game area A; a status bar is found by itself (watched rows, or the usual sizes) and kept per map.
+  function findIn(map, frame, o, m, A, manual, hudKey, trial) {
+    const whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h, box = whole ? null : A;
     const kept = !manual && m && m.hud && m.hud.key === hudKey ? m.hud : null;
     let r = locate(map, frame, Object.assign({}, o, { box }, kept ? { ignoreTop: kept.t, ignoreBottom: kept.b } : {}));
     if (kept) r.hud = { t: kept.t, b: kept.b };
-    if ((!r.ok || r.conf < 0.8) && !manual && o.autoHud !== false && !(m && m.hudPause > Date.now())) {
-      const base = r;
-      const tries = [[0.15, 0], [0.22, 0], [0, 0.18]].filter(([t, b]) => !kept || t !== kept.t || b !== kept.b);
+    if ((!r.ok || r.conf < 0.8) && !manual && o.autoHud !== false && (trial || !(m && m.hudPause > Date.now()))) {
+      const base = r, seen = hudRows(m, frame, A);
+      const tries = [seen, [0.15, 0], [0.22, 0], [0.25, 0], [0, 0.18]].filter((v, i, all) => v && (!kept || v[0] !== kept.t || v[1] !== kept.b) && all.findIndex(q => q && Math.abs(q[0] - v[0]) < 0.01 && Math.abs(q[1] - v[1]) < 0.01) === i);
       if (kept) tries.unshift([0, 0]);
       for (const [t, b] of tries) {
         const q = locate(map, frame, Object.assign({}, o, { box, ignoreTop: t, ignoreBottom: b }));
         if (q.conf > r.conf + (r === base ? 0.05 : 0)) { r = q; r.hud = { t, b }; } // a strip has to clearly help
         if (r.ok && r.conf > 0.85) break;
       }
-      if (m) { if (r !== base && r.ok && r.hud && (r.hud.t || r.hud.b)) m.hud = { key: hudKey, t: r.hud.t, b: r.hud.b }; else m.hudPause = Date.now() + 15000; }
+      if (m && !trial) { if (r !== base && r.ok && r.hud && (r.hud.t || r.hud.b)) m.hud = { key: hudKey, t: r.hud.t, b: r.hud.b }; else m.hudPause = Date.now() + 15000; }
+    }
+    return r;
+  }
+  // The game area, then locate() in it. m: the motion state for this page.
+  function locateGame(map, frame, o, m) {
+    o = o || {}; if (m) motionUpdate(m, frame);
+    const manual = +o.ignoreTop || +o.ignoreBottom, hudKey = o.mapKey || '';
+    const keptA = m && m.asp && m.asp.key === hudKey ? m.asp.a : 0;
+    let A = gameArea(frame, keptA ? Object.assign({}, o, { aspect: keptA }) : o, m);
+    let r = findIn(map, frame, o, m, A, manual, hudKey);
+    // The game's width inside a wider capture (side art, a bezel) is a guess from its shape: emulators show NES / SNES
+    // games at 4:3 or at their pixel shape (8:7, a bit narrower) — try the other shapes, keep the one that works per map.
+    if (A.guess && m && (!r.ok || r.conf < 0.85) && !(m.aspPause > Date.now())) {
+      let best = null;
+      for (const a of [4 / 3, 8 / 7 * 256 / 224, 1.25, 3 / 2]) {
+        if (Math.abs(a - A.asp) < 0.01) continue;
+        const B = gameArea(frame, Object.assign({}, o, { aspect: a }), m), q = findIn(map, frame, o, m, B, manual, hudKey, true);
+        if (q.conf > (best ? best.r.conf : r.conf + 0.04)) best = { r: q, A: B, a };
+        if (best && best.r.ok && best.r.conf > 0.85) break;
+      }
+      if (best) { r = best.r; A = best.A; m.asp = { key: hudKey, a: best.a }; if (r.hud && (r.hud.t || r.hud.b) && r.ok) m.hud = { key: hudKey, t: r.hud.t, b: r.hud.b }; }
+      else m.aspPause = Date.now() + 20000;
     }
     r.area = { x: Math.round(A.x / frame.w * 1000) / 10, y: Math.round(A.y / frame.h * 1000) / 10, w: Math.round(A.w / frame.w * 1000) / 10, h: Math.round(A.h / frame.h * 1000) / 10, how: A.how };
     if (m && o.follow !== false) followUpdate(m, frame, A, manual ? [+o.ignoreTop || 0, +o.ignoreBottom || 0] : r.hud ? [r.hud.t, r.hud.b] : [0, 0], hudKey, r);
@@ -343,7 +377,7 @@
     o = Object.assign({}, o || {}, { last: null }); if (m) motionUpdate(m, frame);
     const A = gameArea(frame, o, m), whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h, out = [];
     const manual = +o.ignoreTop || +o.ignoreBottom, box = whole ? null : A;
-    const strips = manual ? [null] : [m && m.hud ? [m.hud.t, m.hud.b] : null, [0.15, 0], [0.22, 0], [0, 0.18]].filter((v, i, a) => i === 0 || !a[0] || v[0] !== a[0][0] || v[1] !== a[0][1]);
+    const strips = manual ? [null] : [m && m.hud ? [m.hud.t, m.hud.b] : null, [0.15, 0], [0.22, 0], [0.25, 0], [0, 0.18]].filter((v, i, a) => i === 0 || !a[0] || v[0] !== a[0][0] || v[1] !== a[0][1]);
     const best = {};
     for (const st of strips) { // without a status bar first; if nothing is sure, with the usual status-bar strips left out
       for (const k of keys) {
@@ -479,5 +513,5 @@
     return c.toDataURL('image/jpeg', 0.8);
   };
 
-  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
+  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
 });

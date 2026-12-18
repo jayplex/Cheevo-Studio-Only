@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.32.1",
+  "version": "1.32.2",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.32.2": "📍 Finds the status bar by itself (rows that never change while you move room to room) and tries more sizes (Zelda’s too). Game art / a bezel around the game: the game area stays centred and the app also tries the NES / SNES pixel shape (8:7), keeping what works per map — nothing to set per game.",
     "1.32.1": "🎮 RetroArch: 🔌 Test works with the address you typed, before you save it.",
     "1.32.0": "📍 Look-alike rooms (Zelda dungeons): 🚪 door tracking (the app watches the screen scroll into the next room — it looks quicker in look-alike rooms), 🧭 the dot on the game’s own little map moves the pin room by room, 🎮 New: exact room from the game’s memory with RetroArch (Network Commands on; The Legend of Zelda built in). Settings: Map & guide → 📍 You are here → 🚪 Look-alike rooms.",
     "1.31.7": "🗗 Pop out the map: a new button by the map preview opens the live map overlay in a window of its own (dark background) — put it on another screen, resize it, or capture it in OBS as a window.",
