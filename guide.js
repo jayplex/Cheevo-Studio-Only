@@ -52,7 +52,7 @@ const ALIASES = [['dragon quest', 'dragon warrior'], ['rockman', 'mega man'], ['
 const ROMAN = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
 // All the names a game might be listed under: itself, known other-region names, 2 ↔ II, without a subtitle, each half of “A | B”.
 function titleVariants(title, loose) {
-  const base = String(title || '').replace(/\s*[[(].*$/, ''), out = new Set();
+  const base = String(title || '').replace(/\s*[[(].*$/, '').replace(/~[^~]*~\s*/g, '').replace(/^(.*?), (The|A|An)(?=:| -| \||$)/i, '$2 $1'), out = new Set(); // “Legend of Zelda, The: …” → “The Legend of Zelda: …”
   const add = t => { t = norm(t).replace(/^the /, ''); if (t) out.add(t); };
   for (const part of base.split(/\s*\|\s*/)) { add(part); if (loose && /[:\-–]/.test(part)) add(part.split(/\s*[:\-–]\s*/)[0]); }
   for (const n of [...out]) for (const [a, b] of ALIASES) { if (n.startsWith(a + ' ') || n === a) add(b + n.slice(a.length)); if (n.startsWith(b + ' ') || n === b) add(a + n.slice(b.length)); }
@@ -133,6 +133,10 @@ class Guide {
   }
   // Links and text of an HTML page, in order: [{ t: 'text', v } | { t: 'img', href, text }].
   tokens(html, base) {
+    if (this.tokC && this.tokC.base === base && this.tokC.html === html) return this.tokC.out; // the same page again (📚 library check)
+    const out0 = this.tokens0(html, base); this.tokC = { base, html, out: out0 }; return out0;
+  }
+  tokens0(html, base) {
     // A quoted address keeps everything up to its own closing quote — VGMaps' “LegendOfZelda-Link'sAwakeningDX-Koholint.png”
     const out = [], re = /<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>|<img\b[^>]*?src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>|<[^>]+>|([^<]+)/gi;
     let r;
@@ -510,5 +514,6 @@ Guide.titleVariants = titleVariants; Guide.matchPresence = matchPresence; Guide.
 require('./map-heat.js')(Guide); // 💀🏆 deaths & unlocks marked on the map (map-heat.js)
 require('./map-target.js')(Guide); // 🎯 target pin · ➰ the way there · ⚠️ missable alarm (map-target.js)
 require('./map-stitch.js')(Guide); // 🧩 build your own map while you play (map-stitch.js)
-require('./map-follow.js')(Guide); // 🚪🧭🎮 following you through look-alike rooms (map-follow.js)
+require('./map-follow.js')(Guide);
+require('./map-library.js')(Guide); // 📚 which of my games have maps (map-library.js) // 🚪🧭🎮 following you through look-alike rooms (map-follow.js)
 module.exports = Guide;

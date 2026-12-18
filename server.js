@@ -101,7 +101,7 @@ const AlertVoice = require('./alert-voice.js');
 const alertVoice = new AlertVoice({ getConfig: () => config, tracker: true, log: m => console.log(m) });
 // 🗺️ Map & guide (/overlay/map): maps, pins, the RetroAchievements guide and step-by-step checklists (guide.js).
 const Guide = require('./guide.js');
-const mapGuide = new Guide({ root: ROOT, getConfig: () => config, state: () => state, broadcast: (e, d) => broadcast(e, d), focus: () => focusAchievement(), log: m => console.log(m), save: () => saveConfig(), obs: () => obs });
+const mapGuide = new Guide({ root: ROOT, getConfig: () => config, state: () => state, broadcast: (e, d) => broadcast(e, d), focus: () => focusAchievement(), log: m => console.log(m), ra: (e, q) => ra(e, q), lb: () => lb, save: () => saveConfig(), obs: () => obs });
 function publicConfig() {
   const c = JSON.parse(JSON.stringify(config));
   c.hasKey = !!config.apiKey;
@@ -1024,6 +1024,8 @@ const server = http.createServer(async (req, res) => {
           if (w === 'here') return sendJson(res, 200, G.report(body)); // 📍 what the page found
           if (w === 'here-test') return sendJson(res, 200, await G.frame('test', 'test', true));
           if (w.startsWith('follow-')) return sendJson(res, 200, await G.followApi(w, body)); // 🚪🧭🎮 map-follow.js
+          if (w === 'library-check') return sendJson(res, 200, await G.libCheck(body.platform || '')); // 📚 map-library.js
+          if (w === 'library-state') return sendJson(res, 200, G.libState());
           if (w === 'here-set') return sendJson(res, 200, G.setHere(+body.x, +body.y)); // 📍 I'm here (clicked on the preview)
           if (w === 'here-forget') { G.forgetHere(); return sendJson(res, 200, { ok: true }); }
           if (w === 'name') { const g = G.game(); if (!g) throw new Error('No game is being tracked.'); if (String(body.name || '').trim()) G.rememberName(g, String(body.name)); else G.forgetName(g); G.emit(); return sendJson(res, 200, { ok: true }); }

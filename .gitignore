@@ -15,3 +15,4 @@ tools/
 .session.json.tmp
 map-cache/
 media/maps/
+library-maps.json

@@ -163,6 +163,26 @@
     $('#mg-ofile', own).onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const url = await U.upload(f); addOwn($('#mg-ol', own).value.trim() || f.name.replace(/\.[a-z]+$/i, ''), url); } catch (er) { U.toast(er.message); } };
 
     // ---------------------------------------------------------------- guide & steps
+    // ---------------------------------------------------------------- 📚 which of my games have maps (map-library.js)
+    const lib = card('📚 Which of my games have maps?', 'Goes through your LaunchBox library, finds each game on RetroAchievements and looks for its VGMaps maps — the same search Map & guide uses while you play. It takes a few minutes; you can keep using the app.');
+    lib.insertAdjacentHTML('beforeend', '<div class="row wrap"><button class="sm primary" id="mg-lib-go">📚 Check my library</button><input id="mg-lib-f" placeholder="Filter by name or system" style="flex:1;min-width:180px"></div><div class="mgui-lib"></div>');
+    let libT = null, libS = null;
+    const libDraw = () => {
+      const el = $('.mgui-lib', lib), st = libS; if (!st || st.none) { el.innerHTML = '<p class="hint">Not checked yet.</p>'; return; }
+      const f = ($('#mg-lib-f', lib).value || '').toLowerCase(), hit = r => !f || (r.title + ' ' + r.platform + ' ' + (r.ra || '')).toLowerCase().includes(f);
+      const rows = (st.rows || []).filter(hit), yes = rows.filter(r => r.maps > 0), no = rows.filter(r => !r.maps);
+      const per = {}; for (const r of st.rows || []) { const p = per[r.platform] = per[r.platform] || [0, 0]; p[r.maps > 0 ? 0 : 1]++; }
+      const line = r => `<li><b>${esc(r.title)}</b> <span class="hint">${esc(r.platform)}${r.ra && r.ra !== r.title ? ' · RetroAchievements: ' + esc(r.ra) : ''}${r.maps ? ` · ${r.maps} map${r.maps > 1 ? 's' : ''}: ${esc(r.labels.join(', '))}${r.maps > r.labels.length ? '…' : ''}` : r.note ? ' · ' + esc(r.note) : ''}</span></li>`;
+      el.innerHTML = (st.running ? `<p>⏳ Checking… ${st.done} of ${st.total}</p>` : `<p>✅ <b>${st.withMaps}</b> of ${(st.rows || []).length} games have VGMaps maps${st.at ? ` <span class="hint">(checked ${new Date(st.at).toLocaleString()})</span>` : ''}${st.error ? ' — ⚠ ' + esc(st.error) : ''}</p>`) +
+        `<details><summary>By system</summary><ul>${Object.entries(per).sort().map(([p, n]) => `<li>${esc(p)}: ${n[0]} with maps, ${n[1]} without</li>`).join('')}</ul></details>` +
+        `<details><summary>🗺️ With maps (${yes.length})</summary><ul>${yes.map(line).join('')}</ul></details>` +
+        `<details><summary>❔ No maps found (${no.length})</summary><p class="hint">Most of these just aren’t on VGMaps (it covers some systems far better than others). If you know one is there under another name, type that name in 🔎 Find a map while playing it — the app remembers it.</p><ul>${no.map(line).join('')}</ul></details>`;
+    };
+    const libPoll = async () => { clearTimeout(libT); try { libS = await api('library-state'); } catch (e) { /* */ } libDraw(); if (libS && libS.running) libT = setTimeout(libPoll, 2000); };
+    $('#mg-lib-go', lib).onclick = () => run(async () => { libS = await api('library-check'); libDraw(); libT = setTimeout(libPoll, 1500); });
+    $('#mg-lib-f', lib).oninput = libDraw;
+    libPoll();
+
     const gc = card('📖 Achievement guide', '');
     gc.insertAdjacentHTML('beforeend', `<div class="mgui-guidelink hint"></div><div class="row wrap"><select id="mg-ach" style="flex:1;min-width:220px"></select>
       <button class="sm primary" id="mg-gshow">📖 Show guide card</button><button class="sm" id="mg-ghide">✕ Hide card</button><button class="sm" id="mg-gread">👀 Read it here</button></div><div class="mgui-gtext hint"></div>`);
