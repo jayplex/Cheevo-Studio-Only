@@ -27,7 +27,7 @@
     ctl.insertAdjacentHTML('beforeend', `<div class="row wrap">
         <button class="sm primary" data-a="show">👁 Show</button><button class="sm" data-a="hide">🙈 Hide</button>
         <button class="sm" data-a="prev">◀ Previous map</button><button class="sm" data-a="next">Next map ▶</button>
-        <label class="mgui-zoom">Zoom <input type="range" min="1" max="8" step="0.25" id="mg-zoom"></label><button class="sm" data-a="fit">⤢ Whole map</button><button class="sm" id="mg-hme2" title="Opens the map big — click the room you're in">📍 I'm here</button></div>
+        <label class="mgui-zoom">Zoom <input type="range" min="1" max="8" step="0.25" id="mg-zoom"></label><button class="sm" data-a="fit">⤢ Whole map</button><button class="sm" id="mg-hme2" title="Opens the map big — click the room you're in">📍 I'm here</button><button class="sm" id="mg-pop" title="Opens the map overlay in a window of its own — move it to another screen, resize it, or capture it as a window">🗗 Pop out</button></div>
       <div class="row wrap mgui-pinbar"><label class="check"><input type="radio" name="mg-mode" value="view" ${mode === 'view' ? 'checked' : ''}> 🎯 Click moves the view</label>
         <label class="check"><input type="radio" name="mg-mode" value="pin" ${mode === 'pin' ? 'checked' : ''}> 📍 Click drops a pin</label>
         <select id="mg-kind"><option value="here">🔴 You are here</option><option value="goal">⭐ Go here</option><option value="note">🔵 Note</option><option value="danger">🟠 Careful</option></select>
@@ -105,6 +105,7 @@
       document.addEventListener('keydown', esc_); document.body.appendChild(bg);
     };
     $('#mg-hme', hc).onclick = pickSpot; $('#mg-hme2', ctl).onclick = pickSpot;
+    $('#mg-pop', ctl).onclick = () => { const w = window.open(location.origin + '/overlay/map?popout=1', 'mgPopout', 'popup,width=960,height=600'); if (!w) U.toast('Your browser blocked the pop-out — allow pop-ups for this page'); else w.focus(); }; // 🗗 the map overlay in its own window
     $('#mg-htest', hc).onclick = async () => {
       const out = $('.mgui-htest', hc); out.textContent = '📸 Taking a picture of the game…';
       try {
