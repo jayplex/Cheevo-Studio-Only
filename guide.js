@@ -154,7 +154,16 @@ class Guide {
     let cur = null; const out = [];
     for (let i = 0; i < toks.length; i++) {
       const k = toks[i];
-      if (k.t === 'text') { const h = /^(.*?)\s*Maps\s*(©|\(c\)|$)/i.exec(k.v); if (h && h[1] && k.v.length < 160 && /Maps/.test(k.v)) cur = norm(h[1]).replace(/^the /, ''); continue; }
+      if (k.t === 'text') {
+        if (/poster|order|sponsor|donat/i.test(k.v)) continue; // “Order poster maps of this game from NESMaps” is not a heading
+        const h = /^(.*?)\s*Maps\s*(©|\(c\)|$)/.exec(k.v);
+        if (h && k.v.length < 160) {
+          let name = h[1];
+          if (!name) for (let j = i - 1; j >= 0 && j > i - 3; j--) if (toks[j].t === 'text') { name = toks[j].v; break; } // “<b>Dragon Warrior</b> Maps ©”
+          if (name) cur = norm(name).replace(/^the /, '');
+        }
+        continue;
+      }
       if (k.t !== 'img') continue;
       const file = decodeURIComponent(k.href.split('/').pop() || ''), fsq = file.toLowerCase().replace(/[^a-z0-9]/g, '');
       const inSection = cur && wantSq.includes(cur.replace(/\s/g, ''));
