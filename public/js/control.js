@@ -1009,7 +1009,6 @@
     ['presence', 'Rich presence', 'What the emulator says you are doing.'], ['media', 'Game art', 'Box art, title screen, in-game shot or icon — or your LaunchBox artwork (box, 3D box, clear logo, cart, fanart...).']
   ];
   const COMMON = [
-    { p: 'size', l: 'Browser source size (WxH)' },
     { p: 'transparent', l: 'Transparent background', t: 'checkbox' }, { p: 'background', l: 'Background (when not transparent)', t: 'color', show: o => !o.transparent },
     { p: 'panel', l: 'Panel behind content', t: 'checkbox' }, { p: 'panelColor', l: 'Panel colour', t: 'color', show: o => o.panel },
     { p: 'radius', l: 'Panel corners', t: 'range', min: 0, max: 60, show: o => o.panel }, { p: 'padding', l: 'Panel padding', t: 'range', min: 0, max: 60, show: o => o.panel },
@@ -1153,6 +1152,36 @@
     const ps = document.createElement('select'); ps.innerHTML = DATA_OV.map(k => `<option value="${k}" ${k === allPreview ? 'selected' : ''}>${esc(names[k] || k)}</option>`).join('');
     ps.onchange = () => { allPreview = ps.value; rerender(); }; pv.appendChild(ps); form.insertBefore(pv, form.children[2]);
   }
+  // 📐 Canvas size of every overlay = the Browser source size in OBS (and the preview). Alerts: config.alerts.canvas; emote
+  // map: config.overlayCanvas.map; the rest: overlays[id].size.
+  const FIXED_CANVAS = ['map'];
+  const CANVAS_PRESETS = [['1920x1080', '1920 × 1080 (Full HD)'], ['2560x1440', '2560 × 1440 (1440p)'], ['3840x2160', '3840 × 2160 (4K)'], ['1280x720', '1280 × 720 (720p)'], ['1080x1920', '1080 × 1920 (vertical)'], ['1920x1200', '1920 × 1200'], ['custom', 'Custom size…']];
+  const saveCanvas = debounce(() => api('/api/config', { overlayCanvas: config.overlayCanvas }).catch(e => toast(e.message)), 250);
+  const parseWH = (v, d) => { const [w, h] = String(v || d).split('x').map(Number); return [w || 1920, h || 1080]; };
+  function canvasOf(id) {
+    if (id === 'alerts') { const c = config.alerts.canvas || {}; return [+c.width || 1280, +c.height || 720]; }
+    if (FIXED_CANVAS.includes(id)) return parseWH((config.overlayCanvas || {})[id], '1920x1080');
+    return parseWH((config.overlays[id] || {}).size, '600x300');
+  }
+  function setCanvas(id, w, h, quiet) {
+    w = Math.max(100, Math.min(7680, Math.round(+w) || 0)); h = Math.max(100, Math.min(7680, Math.round(+h) || 0));
+    if (id === 'alerts') { config.alerts.canvas = Object.assign(config.alerts.canvas || {}, { width: w, height: h }); if (typeof canvasChanged === 'function') canvasChanged(); else edited('alerts'); }
+    else if (FIXED_CANVAS.includes(id)) { (config.overlayCanvas = config.overlayCanvas || {})[id] = `${w}x${h}`; saveCanvas(); }
+    else if (config.overlays[id]) { config.overlays[id].size = `${w}x${h}`; if (!quiet) edited('overlays'); }
+  }
+  // A size picker: presets, or your own width × height. onSet(w, h).
+  function canvasPicker(label, hint, w, h, onSet, button) {
+    const d = document.createElement('div'); d.className = 'canvas-bar';
+    const key = `${w}x${h}`, sel = CANVAS_PRESETS.some(q => q[0] === key) ? key : 'custom';
+    d.innerHTML = `<label>${label} <span class="hint">${hint}</span><select>${CANVAS_PRESETS.map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <div class="row cv-own" ${sel === 'custom' ? '' : 'hidden'}><input type="number" class="cv-w" min="100" max="7680" value="${w}"> × <input type="number" class="cv-h" min="100" max="7680" value="${h}"> px</div>${button ? `<button class="sm primary cv-go">${button}</button>` : ''}`;
+    const s = $('select', d), own = $('.cv-own', d), W = $('.cv-w', d), H = $('.cv-h', d), go = $('.cv-go', d);
+    const fire = () => onSet(+W.value, +H.value);
+    s.onchange = () => { own.hidden = s.value !== 'custom'; if (s.value !== 'custom') { const [a, b] = s.value.split('x').map(Number); W.value = a; H.value = b; if (!go) fire(); } };
+    W.oninput = H.oninput = () => { if (!go && +W.value >= 100 && +H.value >= 100) fire(); };
+    if (go) go.onclick = () => fire();
+    return d;
+  }
   function renderOverlayTab() {
     const isAll = selOverlay === '_all';
     $('#overlay-picker').innerHTML = [['_all', '⚙ All overlays']].concat(OVERLAYS).map(([id, name]) => `<button data-id="${id}" class="${id === selOverlay ? 'active' : ''}${id === '_all' ? ' all-btn' : ''}">${name}</button>`).join('');
@@ -1165,7 +1194,7 @@
     let w = 1920, h = 1080;
     if (id === 'alerts') {
       const cv = config.alerts.canvas; [w, h] = [cv.width, cv.height];
-      form.innerHTML += `<p class="hint">Add as a Browser Source at <b>${cv.width}×${cv.height}</b>${cv.width >= 1920 ? ' covering your whole scene' : ' and place it wherever you want alerts to appear (OBS: right-click → Transform to resize it)'}. Change the size under <b>Overlay canvas</b> in the Alerts tab. Design alerts in the <a href="#alerts" id="go-alerts">Alerts tab</a>. Tick <b>Control audio via OBS</b> if you want alert sounds on their own mixer channel.</p>`;
+      form.insertAdjacentHTML('beforeend', `<p class="hint">Add as a Browser Source at <b>${cv.width}×${cv.height}</b>${cv.width >= 1920 ? ' covering your whole scene' : ' and place it wherever you want alerts to appear (OBS: right-click → Transform to resize it)'}. Change the size above (or under <b>Overlay canvas</b> in the Alerts tab). Design alerts in the <a href="#alerts" id="go-alerts">Alerts tab</a>. Tick <b>Control audio via OBS</b> if you want alert sounds on their own mixer channel.</p>`);
       $('#go-alerts').onclick = e => { e.preventDefault(); $('#tabs [data-tab=alerts]').click(); };
     } else if (id === 'map') {
       if (window.MapUI) MapUI.form(form, window.CheevoUI, () => { lastEdit = Date.now(); }); // its own settings (config.mapGuide), not an overlays.* entry
@@ -1250,8 +1279,16 @@
       if (id === 'progress' && o.showSets) form.appendChild(setsTable(o));
       }
     }
+    { // 📐 under the description (the hype train / map / video / captions settings draw the whole form themselves)
+      const [cw, ch] = canvasOf(id), bar = !isAll ? canvasPicker('📐 Canvas size', '— the Browser source size in OBS', cw, ch, (a, b) => { setCanvas(id, a, b); sizeFrame(); })
+        : canvasPicker('📐 Canvas size for every overlay', '— sets the Browser source size of all of them at once (alerts too)', 1920, 1080, (a, b) => {
+          if (!confirm(`Set every overlay's canvas to ${a} × ${b}?`)) return;
+          for (const [oid] of OVERLAYS) setCanvas(oid, a, b, true); edited('overlays'); renderOverlayTab(); toast(`📐 Every overlay is now ${a} × ${b} — set the same size on their Browser sources in OBS.`);
+        }, '📐 Apply to all');
+      const at = form.querySelector(':scope > p.hint'); form.insertBefore(bar, at ? at.nextSibling : form.firstChild);
+    }
     function sizeFrame() {
-      if (id !== 'alerts' && id !== 'map') [w, h] = String(config.overlays[id].size || '600x300').split('x').map(Number);
+      [w, h] = canvasOf(id);
       w = w || 600; h = h || 300;
       $('#ov-size').textContent = `OBS: Sources → + → Browser → URL above, width ${w}, height ${h}. Leave “Custom CSS” empty.`;
       const avail = box.parentElement.clientWidth - 36, sc = Math.min(1, avail / w);

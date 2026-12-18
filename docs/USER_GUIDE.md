@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.32.3. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.33.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -126,7 +126,9 @@ At the bottom of the Alerts tab. A voice says a line after the alert's sound, on
 
 ## Overlays tab
 
-Data overlays show live information from your tracking. Each one is its own Browser Source:
+Data overlays show live information from your tracking. Each one is its own Browser Source. **📐 Canvas size:** every overlay has a *Canvas size* picker at the top of its settings — 1920 × 1080, 1440p, 4K, 720p, vertical, or your own width × height. It's the Browser source size to use in OBS (the preview and the OBS line under the address follow it). On **⚙ All overlays**, *📐 Apply to all* sets every overlay at once, alerts included.
+
+The overlays:
 
 | Overlay | URL | Shows |
 |---|---|---|
@@ -307,6 +309,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.33.0** — 📐 a canvas size picker on every overlay, and one to set them all.
 - **1.32.3** — 🔊 new train sounds; file pickers fit the settings card.
 - **1.32.2** — 📍 status bars and the game’s shape inside side art are found by themselves.
 - **1.32.1** — 🎮 RetroArch Test works before you save the address.
