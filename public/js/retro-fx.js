@@ -298,16 +298,23 @@
       ...['E6', 'G6', 'B6', 'E7'].map((n, i) => ({ w: 'square', n, t: 900 + i * 60, d: 50, v: .22, a: 2 }))],
     gridrise: ['C4', 'E4', 'G4', 'B4', 'C5', 'E5', 'G5', 'B5', 'C6'].map((n, i) => ({ w: 'sawtooth', n, t: i * 70, d: 120, v: .35 + i * .03, a: 3, dt: i % 2 ? 7 : -7, f: 1200 + i * 450, ft: 'lowpass' }))
       .concat(SS('C5', 640, 900, .6, 10, [6000, 1500]), SS('E5', 640, 900, .5, 10, [6000, 1500]), SS('B5', 640, 900, .45, 10, [6000, 1500]), [{ noise: true, t: 640, d: 900, v: .45, f: [12000, 4000], ft: 'highpass' }]),
+    // 🚂 Trains
+    steamwhistle: (() => { const toot = (t, d) => ['F#4', 'A4', 'C#5'].flatMap(n => [{ w: 'triangle', n, t, d, v: .42, a: 45, dt: -7 }, { w: 'sawtooth', n, t, d, v: .1, a: 45, dt: 7, f: 2200 }]).concat([{ noise: true, t, d, v: .2, a: 30, f: 2100, ft: 'bandpass' }]); return toot(0, 380).concat(toot(520, 1250)); })(),
+    choochoo: [0, 260, 480, 680, 860, 1020, 1170, 1310].flatMap((t, i) => [{ noise: true, t, d: 120, v: i % 2 ? .6 : .95, a: 6, f: 750, ft: 'bandpass' }, S('sine', [95, 50], t, 90, i % 2 ? .3 : .5, 3)])
+      .concat(['G4', 'B4', 'D5'].flatMap(n => [{ w: 'triangle', n, t: 1480, d: 320, v: .4, a: 40, dt: -6 }, { w: 'triangle', n, t: 1900, d: 900, v: .4, a: 40, dt: 6 }]), [{ noise: true, t: 1480, d: 320, v: .18, a: 30, f: 2000, ft: 'bandpass' }, { noise: true, t: 1900, d: 900, v: .18, a: 30, f: 2000, ft: 'bandpass' }]),
+    trainbell: [0, 480, 960, 1440].flatMap(t => [S('sine', 'E5', t, 900, .55, 2), S('sine', 659 * 2.01, t, 600, .22, 2), S('sine', 659 * 2.76, t, 380, .14, 2), S('triangle', 'E4', t, 500, .2, 2)]),
+    dieselhorn: [[0, 650], [820, 1300]].flatMap(([t, d]) => ['D#4', 'F#4', 'A#4'].flatMap(n => [{ w: 'sawtooth', n, t, d, v: .32, a: 60, dt: -10, f: 1500 }, { w: 'sawtooth', n, t, d, v: .32, a: 60, dt: 10, f: 1500 }])),
+    clickety: [0, 600, 1200, 1800].flatMap(t => [{ noise: true, t, d: 35, v: .9, f: 2600, ft: 'highpass' }, S('sine', [180, 70], t, 60, .45), { noise: true, t: t + 115, d: 35, v: .75, f: 2600, ft: 'highpass' }, S('sine', [180, 70], t + 115, 60, .4)]),
     synthwave: [S('sawtooth', 'F3', 0, 1100, .35, 60), S('sawtooth', 'A3', 0, 1100, .35, 60), S('sawtooth', 'C4', 0, 1100, .35, 60), S('sawtooth', 'E4', 0, 1100, .3, 60),
       S('triangle', 'C5', 0, 200, .8), S('triangle', 'E5', 220, 200, .8), S('triangle', 'A5', 440, 600, .8)]
   };
   let actx = null;
   // Sounds that ring out get a soft echo.
-  const ECHO = { ding: [.18, .3], doorbell: [.2, .25], glock: [.16, .3], musicbox: [.22, .3], windchimes: [.25, .35], celesta: [.14, .3], crystal: [.2, .35],
+  const ECHO = { steamwhistle: [.3, .32], dieselhorn: [.32, .28], trainbell: [.2, .25], choochoo: [.3, .25], ding: [.18, .3], doorbell: [.2, .25], glock: [.16, .3], musicbox: [.22, .3], windchimes: [.25, .35], celesta: [.14, .3], crystal: [.2, .35],
     harp: [.16, .3], piano: [.22, .25], neonarp: [.225, .4], supersaw: [.3, .35], sunsetpad: [.33, .45], nightdrive: [.22, .3], gatedsnare: [.09, .2], lasertoms: [.16, .35],
     chromebass: [.25, .25], netrunner: [.18, .35], neuralsync: [.3, .4], vhs: [.3, .35], outrunlead: [.24, .42], epiano: [.28, .4], stadium: [.3, .3], gridrise: [.21, .38], synthwave: [.25, .3], kalimba: [.18, .3], pad: [.3, .4], nightsky: [.3, .45], lofi: [.25, .3], sonar: [.35, .35], fmbell: [.2, .3], sparkle: [.12, .3], spooky: [.3, .4], churchbell: [.3, .3] };
   // Loudness balance: lifts the quiet sounds so the library plays at a similar level.
-  const GAIN = { applause: 5, shutter: 2.6, keyclick: 2.6, whoosh: 2.4, radio: 1.9, alarm: 1.9, neonarp: 1.8, pop: 1.8, drumroll: 1.7, swoosh: 1.6, gridrise: 1.5,
+  const GAIN = { clickety: 1.5, choochoo: 1.4, steamwhistle: 2.2, trainbell: 1.6, dieselhorn: 1.7, applause: 5, shutter: 2.6, keyclick: 2.6, whoosh: 2.4, radio: 1.9, alarm: 1.9, neonarp: 1.8, pop: 1.8, drumroll: 1.7, swoosh: 1.6, gridrise: 1.5,
     bubble: 1.5, oneup: 1.5, secret: 1.5, scratch: 1.5, pad: 1.4, nightsky: 1.4, typewriter: 1.4, rally: 1.4, fmbrass: 1.3, vhs: 1.3, outrunlead: 1.3, supersaw: 1.3, nightdrive: 1.3, pcspeaker: 1.3, beeper: 1.3 };
   const RANDOM_POOL = () => Object.keys(SONGS).filter(k => !['ambient', 'thunder', 'heartbeat', 'applause', 'drumroll', 'gunshot', 'alarm'].includes(k));
   function playSynth(name, volume) {

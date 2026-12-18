@@ -56,6 +56,7 @@
       ['lasertoms', 'Laser toms'], ['vhs', 'VHS rewind'], ['netrunner', 'Netrunner glitch'], ['neuralsync', 'Neural sync']] },
     { group: 'Retro computers & consoles', items: [['woodgrain', 'Woodgrain console bloop'], ['sid', 'Home-computer arpeggio'], ['beeper', '1-bit beeper'], ['pcspeaker', 'PC speaker'], ['adventure', 'Adventure jingle'],
       ['keyclick', 'Key clicks'], ['radio', 'Radio beeps'], ['techno', 'Techno pulse']] },
+    { group: 'Trains', items: [['steamwhistle', 'Steam whistle'], ['choochoo', 'Choo-choo (chugs + whistle)'], ['trainbell', 'Locomotive bell'], ['dieselhorn', 'Diesel horn'], ['clickety', 'Clickety-clack tracks']] },
     { group: 'Sound effects', items: [['notify', 'Notification'], ['sparkle', 'Magic sparkle'], ['pop', 'Pop'], ['bubble', 'Bubble pops'], ['whoosh', 'Whoosh'], ['swoosh', 'Swoosh up'], ['drumroll', 'Drum roll + crash'],
       ['applause', 'Applause'], ['scratch', 'Record scratch'], ['typewriter', 'Typewriter + bell'], ['shutter', 'Camera shutter'], ['sonar', 'Sonar ping'], ['rally', 'Engine rev'], ['gunshot', 'Shot + reload'], ['alarm', 'Klaxon']] },
     { group: 'Ambient & mood', items: [['pad', 'Dreamy pad'], ['nightsky', 'Night sky'], ['lofi', 'Lo-fi chord'], ['dub', 'Dub chill'], ['spooky', 'Spooky theremin'], ['ambient', 'Ominous ambience'], ['heartbeat', 'Heartbeat'], ['thunder', 'Thunder']] }
