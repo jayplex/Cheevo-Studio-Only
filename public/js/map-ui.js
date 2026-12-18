@@ -1,10 +1,12 @@
 // Overlays tab → 🗺️ Map & guide (/overlay/map): find maps for the game you're playing and show them, pan / zoom and
 // drop pins on them, let the map follow Rich Presence, add your own maps, show the achievement guide and run a
 // step-by-step checklist you type. Server: guide.js. Settings: config.mapGuide.
+// 📍 You are here (config.mapGuide.here): settings + "Test now" here; when no map overlay is open, this page does the
+// matching itself (public/js/map-locate.js) so the marker still works in the preview below.
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
-  let live = null, S = null, results = [], pinKind = 'here', mode = 'view', current = null;
+  let live = null, S = null, results = [], pinKind = 'here', mode = 'view', current = null, here = null, drawHere = () => {};
 
   function form(box, U, onEdit) {
     const esc = U.esc, cfg = U.config, D = U.D.config().mapGuide;
@@ -61,6 +63,45 @@
     fo.insertAdjacentHTML('beforeend', `<div class="row wrap"><input id="mg-pres" placeholder="Try a Rich Presence line, e.g. Samus is in Norfair" style="flex:1"><button class="sm" id="mg-pres-go">▶ Try</button></div>`);
     $('#mg-pres-go', fo).onclick = () => run(async () => { const r = await api('test-follow', { text: $('#mg-pres', fo).value }); U.toast(r.followed ? `→ ${r.followed}` : 'No map matches that'); });
 
+    // ---------------------------------------------------------------- 📍 you are here
+    const hc = card('📍 You are here', 'Every few seconds the app takes a small picture of your game from OBS and looks for it on the map on screen, then puts a marker where you are and keeps it in view. <b>Works for 2D games whose maps are stitched together from real game screens</b> — Metroid, Zelda, Castlevania, Mega Man and most VGMaps.com maps. Not for 3D games, hand-drawn maps or the game’s own (in-game) map screens. Needs OBS connected (Setup tab → OBS).');
+    const HC = M.here = Object.assign({}, D.here, M.here || {});
+    hc.appendChild(F([{ p: 'enabled', l: '📍 Show where I am on the map', t: 'checkbox' }], HC));
+    const NAT = [['0x0', 'Auto (tries NES, SNES, Game Boy, GBA, Genesis … sizes)'], ['256x240', 'NES — 256×240'], ['256x224', 'SNES / PC Engine — 256×224'], ['160x144', 'Game Boy / Color, Game Gear — 160×144'], ['240x160', 'Game Boy Advance — 240×160'], ['320x224', 'Genesis / Mega Drive — 320×224'], ['256x192', 'Master System / MSX — 256×192'], ['custom', 'Other — type the width / height below']];
+    const natNow = `${+HC.nativeW || 0}x${+HC.nativeH || 0}`, natSel = NAT.some(n => n[0] === natNow) ? natNow : 'custom';
+    hc.insertAdjacentHTML('beforeend', `<div class="grid2"><label>OBS source with the game<select id="mg-hsrc"><option value="">🔎 Pick automatically (first game / video capture)</option>${HC.source ? `<option value="${esc(HC.source)}" selected>${esc(HC.source)}</option>` : ''}</select><span class="hint mgui-hsrc"></span></label>
+      <label>The game’s screen size<select id="mg-hnat">${NAT.map(n => `<option value="${n[0]}" ${n[0] === natSel ? 'selected' : ''}>${esc(n[1])}</option>`).join('')}</select></label></div>`);
+    hc.appendChild(F([{ p: 'nativeW', l: 'Screen width in game pixels (0 = auto)', t: 'number', min: 0, max: 2048, re: true }, { p: 'nativeH', l: 'Screen height (0 = same shape as the capture)', t: 'number', min: 0, max: 2048, re: true },
+      { p: 'every', l: 'Look every (seconds)', t: 'number', min: 1, max: 60 }, { p: 'minConf', l: 'How sure before moving the marker (0.3 – 0.95)', t: 'number', min: 0.3, max: 0.95, step: 0.05 },
+      { p: 'ignoreTop', l: 'Status bar at the top (% of the screen, not on the map)', t: 'number', min: 0, max: 45 }, { p: 'ignoreBottom', l: 'Status bar at the bottom (%)', t: 'number', min: 0, max: 45 },
+      { p: 'marker', l: 'Marker', t: 'select', o: [['dot', '🔴 Pulsing dot'], ['ring', '⭕ Ring'], ['avatar', '🙂 My RetroAchievements picture'], ['emoji', '😀 An emoji'], ['box', '⬜ Box around the screen']], re: true },
+      { p: 'emoji', l: 'Emoji', show: o => o.marker === 'emoji' }, { p: 'color', l: 'Marker colour', t: 'color' }, { p: 'size', l: 'Marker size (px)', t: 'number', min: 10, max: 80 },
+      { p: 'trail', l: 'Trail of where I’ve been', t: 'checkbox' }, { p: 'trailLen', l: 'Trail length (spots)', t: 'number', min: 2, max: 60 },
+      { p: 'follow', l: 'Keep me in view (the map pans along)', t: 'checkbox' }, { p: 'screens', l: 'How much to show around me (game screens wide)', t: 'number', min: 1.5, max: 20, step: 0.5 },
+      { p: 'searching', l: 'Show “📍 searching…” while I’m not found', t: 'checkbox' }], HC));
+    hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><button class="sm primary" id="mg-htest">📸 Test now</button><button class="sm" id="mg-hforget">🗑 Forget my spot on this map</button><span class="hint">Tip: a status bar (hearts, energy) that isn’t part of the map? Set its size above so it’s left out.</span></div>
+      <div class="mgui-htest hint"></div>`);
+    $('#mg-hnat', hc).onchange = e => { if (e.target.value === 'custom') return; const [w, h] = e.target.value.split('x').map(Number); HC.nativeW = w; HC.nativeH = h; save(); form(box, U, onEdit); };
+    $('#mg-hsrc', hc).onchange = e => { HC.source = e.target.value; save(); };
+    fetch('/api/map/sources').then(r => r.json()).then(r => {
+      const sel = $('#mg-hsrc', hc); if (!sel) return;
+      sel.innerHTML = `<option value="">🔎 Pick automatically${r.auto ? ` (now: ${esc(r.auto)})` : ' (first game / video capture)'}</option>` + [...new Set((r.list || []).map(i => i.name).concat(HC.source ? [HC.source] : []))].map(n => { const i = (r.list || []).find(x => x.name === n); return `<option value="${esc(n)}" ${n === HC.source ? 'selected' : ''}>${esc(n)}${i ? ` — ${esc(i.kind.replace(/_/g, ' '))}` : ' (not in OBS now)'}</option>`; }).join('');
+      $('.mgui-hsrc', hc).textContent = r.error ? '⚠ ' + r.error : '';
+    }).catch(() => {});
+    $('#mg-hforget', hc).onclick = () => run(() => api('here-forget'), 'Forgot your spot on this map');
+    $('#mg-htest', hc).onclick = async () => {
+      const out = $('.mgui-htest', hc); out.textContent = '📸 Taking a picture of the game…';
+      try {
+        const f = await api('here-test');
+        out.innerHTML = `<div class="row wrap mgui-hrow"><img class="mgui-hframe" src="data:image/png;base64,${f.img}" alt=""><div class="mgui-hres">From <b>${esc(f.source)}</b>. ${S && S.map ? 'Looking for it on the map…' : 'Show a map first to look for it.'}</div></div>`;
+        if (!S || !S.map) return;
+        const t0 = performance.now(), r = await matchFrame(f);
+        $('.mgui-hres', out).innerHTML = `From <b>${esc(f.source)}</b>. ` + (r.ok ? `✅ Found you at <b>${r.x}% · ${r.y}%</b> of the map — <b>${Math.round(r.conf * 100)}%</b> sure (screen = ${r.size.tw}×${r.size.th} map pixels, ${Math.round(performance.now() - t0)} ms).`
+          : `❌ Not found${r.conf ? ` — best guess only ${Math.round(r.conf * 100)}% sure (needs ${Math.round((+HC.minConf || 0.6) * 100)}%)` : ''}. ${esc(r.why || 'Is this map the area you’re in? Is it a 2D map stitched from game screens? Try setting the screen size or the status bar.')}`);
+        await api('here', Object.assign({ map: f.map }, r));
+      } catch (e) { out.textContent = '⚠ ' + e.message; }
+    };
+
     // ---------------------------------------------------------------- your own maps
     const own = card('🖼️ Your own maps', 'Maps you add for a game always come first — a picture file or a picture address. They’re saved per game.');
     const ownList = document.createElement('div'); own.appendChild(ownList);
@@ -104,7 +145,7 @@
       { p: 'stepsCard', l: 'Show the step checklist', t: 'checkbox' }]));
     const cc = card('🔌 Map sources & Stream Deck', '');
     cc.appendChild(F([{ p: 'own', l: 'Search my own maps', t: 'checkbox' }, { p: 'vgmaps', l: 'Search VGMaps.com', t: 'checkbox' }], M.sources));
-    cc.insertAdjacentHTML('beforeend', `<p class="hint">Stream Deck / hotkeys (open the address, e.g. with a “Website” or “API request” button): <code>${esc(location.origin)}/api/map/next</code> · <code>/prev</code> · <code>/show</code> · <code>/hide</code> · <code>/step-next</code> · <code>/step-back</code></p>`);
+    cc.insertAdjacentHTML('beforeend', `<p class="hint">Stream Deck / hotkeys (open the address, e.g. with a “Website” or “API request” button): <code>${esc(location.origin)}/api/map/next</code> · <code>/prev</code> · <code>/show</code> · <code>/hide</code> · <code>/step-next</code> · <code>/step-back</code> · <code>/here-toggle</code> (📍 you are here on / off)</p>`);
 
     // ---------------------------------------------------------------- live state
     async function refresh() {
@@ -126,7 +167,7 @@
       const ms = S.missables || [];
       missList.innerHTML = ms.length ? ms.map(a => `<div class="${a.earned ? 'hint' : ''}">${a.earned ? '✅' : '⚠️'} <b>${esc(a.title)}</b> — ${esc(a.description)}</div>`).join('') : '<p class="hint">None marked missable in this game.</p>';
       $('#mg-zoom', ctl).value = (S.view && S.view.zoom) || 1;
-      drawOwn(); drawMap();
+      if (S.here) here = S.here; drawOwn(); drawMap(); drawHere();
       if (results.length) drawResults();
     }
     function drawMap() {
@@ -140,7 +181,7 @@
     }
     function drawMarks() {
       const wrap = $('.mgui-wrap', ctl); if (!wrap || !S || !S.map) return;
-      $('.mgui-dots', wrap).innerHTML = (S.pins || []).map(p => `<i class="k-${esc(p.kind)}" style="left:${p.x}%;top:${p.y}%"></i>`).join('');
+      $('.mgui-dots', wrap).innerHTML = (S.pins || []).map(p => `<i class="k-${esc(p.kind)}" style="left:${p.x}%;top:${p.y}%"></i>`).join('') + hereDot();
       const v = S.view || {}, z = Math.max(1, +v.zoom || 1), vb = $('.mgui-vbox', wrap);
       vb.style.display = z > 1 ? 'block' : 'none'; vb.style.width = 100 / z + '%'; vb.style.height = 100 / z + '%'; vb.style.left = Math.max(0, Math.min(100 - 100 / z, (+v.x || 50) - 50 / z)) + '%'; vb.style.top = Math.max(0, Math.min(100 - 100 / z, (+v.y || 50) - 50 / z)) + '%';
     }
@@ -149,8 +190,43 @@
       if (mode === 'pin') { const l = (S.pins || []).slice(); if (pinKind === 'here') for (let i = l.length - 1; i >= 0; i--) if (l[i].kind === 'here') l.splice(i, 1); l.push({ x, y, kind: pinKind, label: $('#mg-plabel', ctl).value.trim() }); run(() => api('pins', { pins: l })); }
       else run(() => api('view', { x, y, zoom: Math.max(2, +((S.view || {}).zoom) || 1) }));
     }
+    // 📍 the "you are here" marker on the preview (it moves without redrawing the rest)
+    function hereDot() { const h = here; return h && S && S.map && h.map === S.map.url && h.x != null && (M.here || {}).enabled ? `<i class="k-me${h.lost ? ' lost' : ''}" title="📍 You are here (${Math.round((h.conf || 0) * 100)}% sure)" style="left:${h.x}%;top:${h.y}%"></i>` : ''; }
+    drawHere = () => { if (box.isConnected && S) { drawMarks(); const st = $('.mgui-hstat', box) || (() => { const e = document.createElement('span'); e.className = 'mgui-hstat hint'; $('.mgui-status', box).after(e); return e; })(); st.textContent = (M.here || {}).enabled && here && here.map === (S.map || {}).url ? (here.lost ? (here.x != null ? '📍 lost you — the faded marker is the last spot' : '📍 searching…') + (here.area ? ` · 🤖 ${here.area}` : '') : `📍 found you (${Math.round((here.conf || 0) * 100)}% sure)${here.area ? ` · 🤖 ${here.area}` : ''}`) : ''; } };
     current = refresh; refresh();
     if (!live && typeof Live === 'function') { live = Live('/events'); live.addEventListener('map', () => { if (current && $('.mgui-status')) current(); }); }
   }
+
+  // ---------------------------------------------------------------- 📍 matching on this page
+  // The overlay in OBS does the matching while it's open; this page only takes over when no overlay asks for pictures
+  // (the app hands frames to one page at a time, overlays first), e.g. to try it before adding the overlay to OBS.
+  let finder = null, busy = false, hs = null, hid = Math.random().toString(36).slice(2);
+  async function matchFrame(f) {
+    const st = hs || S, L = ((st && st.settings) || {}).here || {};
+    if (!window.MapLocate) throw new Error('The map matcher didn’t load — reload the page.');
+    if (!finder) finder = new MapLocate.Client('/js/map-locate.js');
+    await finder.setMap(st.map.src);
+    return finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, last: (here && here.map === f.map && here.hint) || f.hint });
+  }
+  async function loop() {
+    const L = ((hs && hs.settings) || {}).here || {};
+    setTimeout(loop, Math.max(1, +L.every || 3) * 1000);
+    if (busy || !L.enabled || !hs || !hs.visible || !hs.map || document.hidden) return;
+    busy = true;
+    try {
+      const f = await (await fetch('/api/map/frame?who=app&id=' + hid)).json();
+      if (f.skip || !f.img || f.map !== hs.map.url) return;
+      const r = await matchFrame(f);
+      await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
+    } catch (e) { /* OBS not connected etc.: the Test button says why */ } finally { busy = false; }
+  }
+  if (typeof Live === 'function' && document.getElementById('tabs')) { // the app page (not the overlay)
+    const es = Live('/events');
+    es.addEventListener('map', e => { try { hs = JSON.parse(e.data); } catch (er) { /* ignore */ } });
+    es.addEventListener('map-here', e => { try { here = JSON.parse(e.data); drawHere(); } catch (er) { /* ignore */ } });
+    fetch('/api/map').then(r => r.json()).then(st => { if (!hs) hs = st; if (!here) here = st.here; }).catch(() => {});
+    setTimeout(loop, 4000);
+  }
+
   window.MapUI = { form };
 })();

@@ -1,5 +1,7 @@
 // /overlay/map — 🗺️ Map & guide: the map you asked for (zoom, slow pan, pins), the guide card for an achievement and
 // a step-by-step checklist. The app keeps the state (guide.js) and sends all of it on every change; this page draws it.
+// 📍 You are here: this page also grabs a picture of the game from OBS every few seconds (through the app), finds it on
+// the map (public/js/map-locate.js, in a Web Worker) and tells the app; the marker comes back with the 'map-here' event.
 (function () {
   'use strict';
   if ((location.pathname.split('/')[2] || '') !== 'map' || !location.pathname.startsWith('/overlay/')) return;
@@ -30,7 +32,20 @@
   .mg-steps ol{margin:0;padding-left:1.4em}.mg-steps li{margin:3px 0;opacity:.55;transition:opacity .3s}
   .mg-steps li.done{text-decoration:line-through;opacity:.4}.mg-steps li.cur{opacity:1;font-weight:800;color:var(--bd)}
   .mg-steps li.cur::marker{color:var(--bd)}
-  .mg-steps .all{color:#5cff9d;font-weight:800;margin-top:6px}`;
+  .mg-steps .all{color:#5cff9d;font-weight:800;margin-top:6px}
+  .mg-me{position:absolute;left:0;top:0;pointer-events:none;transition:opacity .8s;--mc:#ff4f6b;--ms:26px;z-index:2}
+  .mg-me>*{position:absolute;transform:translate(-50%,-50%)}.mg-me.lost{opacity:.35}
+  .mg-me i{display:block;width:var(--ms);height:var(--ms);border-radius:50%;box-sizing:border-box}
+  .mg-me.dot i{background:var(--mc);border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 16px var(--mc)}
+  .mg-me.ring i{border:4px solid var(--mc);box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 2px rgba(0,0,0,.55)}
+  .mg-me i::after,.mg-me .av::after,.mg-me .em::after{content:'';position:absolute;inset:-9px;border-radius:50%;border:3px solid var(--mc);animation:mg-pulse 1.4s ease-out infinite}
+  .mg-me.lost i::after,.mg-me.lost .av::after,.mg-me.lost .em::after{animation:none;opacity:0}
+  .mg-me .av{width:calc(var(--ms)*1.5);height:calc(var(--ms)*1.5)}.mg-me .av img{width:100%;height:100%;border-radius:50%;border:3px solid var(--mc);box-sizing:border-box;box-shadow:0 2px 8px #000;display:block}
+  .mg-me .em{font-size:calc(var(--ms)*1.2);line-height:1;filter:drop-shadow(0 2px 3px #000)}
+  .mg-me .bx{transform:none;border:3px solid var(--mc);border-radius:4px;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 14px var(--mc);animation:mg-glow 1.4s ease-in-out infinite alternate}
+  .mg-me.lost .bx{animation:none}@keyframes mg-glow{from{opacity:.55}to{opacity:1}}
+  .mg-trail{position:absolute;inset:0;pointer-events:none}.mg-trail i{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--mc,#ff4f6b);border:1px solid rgba(0,0,0,.6)}
+  .mg-bar .sk{font-weight:600;font-size:13px;opacity:.85;animation:mg-glow 1s ease-in-out infinite alternate}`;
   document.head.appendChild(css);
   const THEMES = { dark: ['rgba(14,14,28,.92)', '#fff'], light: ['rgba(250,250,255,.95)', '#111'], retro: ['#10102a', '#c8ffd0'], glass: ['rgba(20,24,40,.55)', '#fff'] };
   const root = document.createElement('div'); (document.getElementById('root') || document.body).appendChild(root);
@@ -47,11 +62,12 @@
     // the map box (kept between updates so the picture doesn't reload)
     let box = root.querySelector('.mg-map');
     if (st.map) {
-      if (!box) { box = document.createElement('div'); box.className = 'mg-box mg-map'; box.innerHTML = '<div class="mg-view"><img class="mg-img" alt=""><div class="mg-pins"></div></div><div class="mg-bar"><span class="lb"></span><span class="cr"></span></div>'; root.prepend(box); img = box.querySelector('img'); img.onload = () => { nat = { w: img.naturalWidth, h: img.naturalHeight }; place(); }; }
+      if (!box) { box = document.createElement('div'); box.className = 'mg-box mg-map'; box.innerHTML = '<div class="mg-view"><img class="mg-img" alt=""><div class="mg-trail"></div><div class="mg-pins"></div><div class="mg-me"></div></div><div class="mg-bar"><span class="lb"></span><span class="sk"></span><span class="cr"></span></div>'; root.prepend(box); img = box.querySelector('img'); img.onload = () => { nat = { w: img.naturalWidth, h: img.naturalHeight }; place(); }; }
       if (lastMap !== st.map.src) { lastMap = st.map.src; nat = { w: 0, h: 0 }; img.src = st.map.src; panT0 = performance.now(); }
       box.querySelector('.lb').textContent = o.showLabel !== false ? st.map.label || '' : '';
       box.querySelector('.cr').textContent = o.showCredit !== false ? st.map.credit || '' : '';
-      place();
+      if (st.here) H = st.here;
+      seeking(); place();
     } else if (box) { box.remove(); lastMap = ''; img = null; }
     // guide card
     let g = root.querySelector('.mg-guide');
@@ -75,9 +91,19 @@
     const box = img.parentElement, W = box.clientWidth, H = box.clientHeight, o = S.settings || {}, v = S.view || { x: 50, y: 50, zoom: 1 };
     const fit = Math.min(W / nat.w, H / nat.h), z = fit * Math.max(1, +v.zoom || 1);
     let cx = (+v.x || 50) / 100 * nat.w, cy = (+v.y || 50) / 100 * nat.h;
-    // Slow pan across a big map that's shown whole (no zoom and no pins chosen): a gentle tour, zoomed in a little.
     let zz = z;
-    if (o.autoPan !== false && (+v.zoom || 1) <= 1 && !(S.pins || []).length && t != null) {
+    // 📍 Keep the player in view: the camera glides to the marker, close enough to see a few screens around it.
+    const me = mine(), L = (o.here || {});
+    if (me && L.follow !== false) {
+      const sw = me.rect && me.rect.w ? me.rect.w / 100 * nat.w : nat.w / 10;
+      const want = { x: me.x / 100 * nat.w, y: me.y / 100 * nat.h, z: Math.min(fit * 12, Math.max(z, W / (sw * Math.max(1.2, +L.screens || 4)))) };
+      if (!cam || cam.map !== lastMap) cam = Object.assign({ map: lastMap }, want);
+      else if (t != null) { const k = Math.min(1, ((t - (cam.t || t)) || 16) / 450); for (const q of ['x', 'y', 'z']) cam[q] += (want[q] - cam[q]) * k; }
+      if (t != null) cam.t = t;
+      cx = cam.x; cy = cam.y; zz = cam.z;
+    } else cam = null;
+    // Slow pan across a big map that's shown whole (no zoom and no pins chosen): a gentle tour, zoomed in a little.
+    if (!cam && o.autoPan !== false && (+v.zoom || 1) <= 1 && !(S.pins || []).length && t != null) {
       const ratio = Math.max(nat.w / nat.h, nat.h / nat.w);
       if (ratio > 1.6 || nat.w * fit < W * .6 || nat.h * fit < H * .6 || Math.max(nat.w, nat.h) > 3000) {
         zz = Math.max(W / nat.w, H / nat.h, fit * 1.8); // fill the box (a bit closer on big square maps), then glide across it
@@ -91,14 +117,59 @@
     const sw = nat.w * zz, sh = nat.h * zz;
     tx = sw <= W ? (W - sw) / 2 : Math.min(0, Math.max(W - sw, tx)); ty = sh <= H ? (H - sh) / 2 : Math.min(0, Math.max(H - sh, ty));
     img.style.transform = `translate(${tx}px,${ty}px) scale(${zz})`;
+    drawMe(box, tx, ty, sw, sh, o);
     const pins = box.querySelector('.mg-pins');
     pins.innerHTML = (S.pins || []).map(p => `<div class="mg-pin k-${esc(p.kind || 'here')} ${o.pinStyle === 'pulse' ? 'pulse' : ''}" style="left:${tx + p.x / 100 * sw}px;top:${ty + p.y / 100 * sh}px">${p.label ? `<span>${esc(p.label)}</span>` : ''}<i></i></div>`).join('');
   }
+  // ---------------------------------------------------------------- 📍 you are here
+  let H = null, cam = null, finder = null, busy = false, loopT = null, trailKey = '';
+  let inFrame = false; try { inFrame = window.top !== window; } catch (e) { inFrame = true; }
+  const ID = Math.random().toString(36).slice(2), WHO = inFrame ? 'preview' : 'overlay'; // OBS's overlay goes before the app's preview
+  const mine = () => H && S && S.map && H.map === S.map.url && H.x != null && (S.settings || {}).here && S.settings.here.enabled ? H : null;
+  function drawMe(box, tx, ty, sw, sh, o) {
+    const el = box.querySelector('.mg-me'), tr = box.querySelector('.mg-trail'), me = mine(), L = o.here || {};
+    if (!me) { el.innerHTML = ''; el.dataset.k = ''; tr.innerHTML = ''; trailKey = ''; return; }
+    const kind = ['dot', 'ring', 'avatar', 'emoji', 'box'].includes(L.marker) ? (L.marker === 'avatar' && !me.avatar ? 'dot' : L.marker) : 'dot';
+    el.className = 'mg-me ' + kind + (me.lost ? ' lost' : ''); el.style.setProperty('--mc', L.color || '#ff4f6b'); el.style.setProperty('--ms', Math.max(10, Math.min(80, +L.size || 26)) + 'px');
+    const k = kind + '|' + (kind === 'avatar' ? me.avatar : kind === 'emoji' ? L.emoji : '');
+    if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = kind === 'avatar' ? `<span class="av"><img src="${esc(me.avatar)}" alt=""></span>` : kind === 'emoji' ? `<span class="em">${esc(L.emoji || '🎮')}</span>` : kind === 'box' ? '<span class="bx"></span>' : '<i></i>'; }
+    const c = el.firstElementChild, X = p => tx + p / 100 * sw, Y = p => ty + p / 100 * sh;
+    if (kind === 'box' && me.rect) Object.assign(c.style, { left: X(me.rect.x) + 'px', top: Y(me.rect.y) + 'px', width: me.rect.w / 100 * sw + 'px', height: me.rect.h / 100 * sh + 'px' });
+    else Object.assign(c.style, { left: X(me.x) + 'px', top: Y(me.y) + 'px' });
+    const T = L.trail !== false ? (me.trail || []).slice(0, -1) : [], tk = JSON.stringify([T, Math.round(tx), Math.round(ty), Math.round(sw), L.color]);
+    if (tk !== trailKey) { trailKey = tk; tr.style.setProperty('--mc', L.color || '#ff4f6b'); tr.innerHTML = T.map((p, i) => `<i style="left:${X(p.x)}px;top:${Y(p.y)}px;opacity:${(0.15 + 0.6 * (i + 1) / T.length).toFixed(2)}"></i>`).join(''); }
+  }
+  function seeking() { // "📍 searching…" while the player isn't found (if wanted)
+    const sk = root.querySelector('.mg-bar .sk'); if (!sk) return;
+    const L = (S && S.settings && S.settings.here) || {};
+    sk.textContent = L.enabled && L.searching !== false && S.visible && (!H || H.map !== (S.map || {}).url || H.lost) ? (H && H.x != null && H.map === (S.map || {}).url ? '📍 looking for you…' : '📍 searching…') : '';
+  }
+  async function look() {
+    clearTimeout(loopT); const L = (S && S.settings && S.settings.here) || {};
+    loopT = setTimeout(look, Math.max(1, +L.every || 3) * 1000);
+    if (busy || !L.enabled || !S || !S.visible || !S.map || !window.MapLocate || document.hidden) return;
+    busy = true;
+    try {
+      const f = await (await fetch(`/api/map/frame?who=${WHO}&id=${ID}`)).json();
+      if (f.skip || !f.img) { if (f.error) console.warn('📍 ' + f.error); return; }
+      if (!S.map || f.map !== S.map.url) return;
+      if (!finder) finder = new MapLocate.Client('/js/map-locate.js');
+      await finder.setMap(S.map.src);
+      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, last: (H && H.map === f.map && H.hint) || f.hint });
+      await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
+    } catch (e) { console.warn('📍 ' + e.message); } finally { busy = false; }
+  }
+  setTimeout(look, 1500);
+
   function tick(t) { place(t); if (S && S.visible && S.map) panRaf = requestAnimationFrame(tick); }
   addEventListener('resize', () => place());
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S && S.visible) { cancelAnimationFrame(panRaf); panRaf = requestAnimationFrame(tick); } });
 
   fetch('/api/map').then(r => r.json()).then(st => { if (!S) render(st); }).catch(() => {});
-  if (typeof Live === 'function') Live('/events?page=map').addEventListener('map', e => { try { render(JSON.parse(e.data)); } catch (er) { console.error(er); } });
-  window.cheevoMap = { state: () => S };
+  if (typeof Live === 'function') {
+    const es = Live('/events?page=map');
+    es.addEventListener('map', e => { try { render(JSON.parse(e.data)); } catch (er) { console.error(er); } });
+    es.addEventListener('map-here', e => { try { H = JSON.parse(e.data); seeking(); place(); } catch (er) { console.error(er); } });
+  }
+  window.cheevoMap = { state: () => S, here: () => H, look };
 })();

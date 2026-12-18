@@ -6,6 +6,8 @@
 //  • Guide: the game's RetroAchievements guide (its GuideURL) — the part about an achievement on a guide card.
 //  • Step-by-step: a checklist you type and tick off on stream (buttons or Stream Deck addresses).
 //  • Missable achievements of the game, listed in the app.
+//  • 📍 You are here: a picture of the game from OBS every few seconds is looked for on the map (in the browser —
+//    public/js/map-locate.js), and a marker shows where you are. For 2D games whose maps are stitched screens.
 // Settings: config.mapGuide. Your own maps: config.mapGuide.maps[gameId] = [{ label, url }].
 'use strict';
 const fs = require('fs');
@@ -39,7 +41,12 @@ const CONSOLE_WORDS = {
 const DEFAULTS = {
   follow: true, followHold: true, sources: { own: true, vgmaps: true }, showSec: 0, autoPan: true, panSec: 30,
   position: 'right', width: 42, height: 70, theme: 'dark', anim: 'slide', radius: 16, border: '#8a6bff', showCredit: true, showLabel: true,
-  guideCard: true, guideChars: 600, stepsCard: true, pinStyle: 'pulse', maps: {}
+  guideCard: true, guideChars: 600, stepsCard: true, pinStyle: 'pulse', maps: {},
+  // 📍 You are here. source: OBS source of the game ('' = pick automatically); nativeW/H: the game's screen size (0 = auto);
+  // ignoreTop/Bottom: % of the screen that's a status bar (not on the map).
+  here: { enabled: false, source: '', every: 3, nativeW: 0, nativeH: 0, minConf: 0.6, marker: 'dot', emoji: '🎮', color: '#ff4f6b', size: 26, trail: true, trailLen: 15,
+    follow: true, screens: 4, searching: true, ignoreTop: 0, ignoreBottom: 0 },
+  herePos: {} // kept by the app: herePos[gameId][mapUrl] = the last spot found (the settings form never overwrites it)
 };
 
 class Guide {
@@ -48,14 +55,17 @@ class Guide {
     this.o = o; this.cacheDir = path.join(o.root, 'map-cache');
     this.pages = new Map(); this.guides = new Map(); this.folderMap = null;
     this.s = { visible: false, map: null, results: [], index: 0, view: { x: 50, y: 50, zoom: 1 }, pins: [], guide: null, steps: null, at: 0, followed: '' };
-    this.lastPresence = ''; this.hideT = null;
+    this.lastPresence = ''; this.hideT = null; this.lease = null; this.frameHit = null; this.inputs = null; this.fails = 0; this.posSavedAt = 0;
   }
   get c() {
     const cfg = this.o.getConfig(), a = cfg.mapGuide = cfg.mapGuide || {};
     for (const k of Object.keys(DEFAULTS)) if (a[k] === undefined) a[k] = JSON.parse(JSON.stringify(DEFAULTS[k]));
     a.sources = Object.assign({}, DEFAULTS.sources, a.sources); if (!a.maps || typeof a.maps !== 'object') a.maps = {};
+    if (!a.here || typeof a.here !== 'object') a.here = {}; for (const k in DEFAULTS.here) if (a.here[k] === undefined) a.here[k] = DEFAULTS.here[k]; // filled in place: callers keep a reference
+    if (!a.herePos || typeof a.herePos !== 'object' || Array.isArray(a.herePos)) a.herePos = {};
     return a;
   }
+  save() { this.o.save && this.o.save(); }
   game() { const s = (this.o.state && this.o.state()) || {}; return s.game || null; }
   note(t) { this.o.log && this.o.log('  Map & guide: ' + t); }
 
@@ -172,11 +182,11 @@ class Guide {
   }
 
   // ---------------------------------------------------------------- what's on the overlay
-  state() { return Object.assign({}, this.s, { settings: this.c, maps: undefined }); }
-  emit() { this.s.at = Date.now(); const st = this.state(); delete st.settings.maps; this.o.broadcast('map', st); }
+  state() { const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined }); } // big per-game lists stay on the server
+  emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); }
   show(map, opts) {
     opts = opts || {};
-    if (map) { this.s.map = Object.assign({}, map, { src: this.imgUrl(map.url) }); if (!opts.keepView) this.s.view = { x: 50, y: 50, zoom: 1 }; if (!opts.keepPins) this.s.pins = []; }
+    if (map) { this.s.map = Object.assign({}, map, { src: this.imgUrl(map.url) }); if (!opts.keepView) this.s.view = { x: 50, y: 50, zoom: 1 }; if (!opts.keepPins) this.s.pins = []; this.hereFor(); }
     if (!this.s.map && !this.s.guide && !this.s.steps) throw new Error('Nothing to show yet — find a map first.');
     this.s.visible = true; this.emit();
     clearTimeout(this.hideT); const sec = +this.c.showSec || 0; if (sec > 0 && !opts.stay) this.hideT = setTimeout(() => this.hide(), sec * 1000);
@@ -197,6 +207,70 @@ class Guide {
   view(v) { Object.assign(this.s.view, v || {}); this.s.view.zoom = Math.max(1, Math.min(12, +this.s.view.zoom || 1)); this.emit(); return this.s.view; }
   pins(list) { this.s.pins = (Array.isArray(list) ? list : []).slice(0, 20).map(p => ({ x: +p.x, y: +p.y, label: String(p.label || '').slice(0, 60), kind: p.kind || 'here' })); this.emit(); return this.s.pins; }
 
+  // ---------------------------------------------------------------- 📍 you are here
+  // The pages do the matching (a browser has canvas; this app has no picture libraries): the overlay — or the app page
+  // when no overlay is open — asks GET /api/map/frame every few seconds, looks for the frame on the map and sends the
+  // spot back (POST /api/map/here). Only one page at a time gets frames: an overlay in OBS before a preview before the app.
+  // s.here = { map, x, y (% of the map), rect, conf, lost, at, trail: [{x, y}], hint: { cx, cy, tw, th } } for the map on screen.
+  hereFor() { // a new map: the spot remembered for it (faded until it's found again), so the search starts there
+    const url = this.s.map && this.s.map.url, g = this.game(), P = url && g ? (this.c.herePos[g.id] || {})[url] : null;
+    this.s.here = { map: url || '', x: P ? P.x : null, y: P ? P.y : null, rect: P ? P.rect || null : null, conf: 0, lost: true, at: 0, trail: [], area: '', hint: P ? { cx: P.cx, cy: P.cy, tw: P.tw, th: P.th } : null };
+    this.fails = 0;
+  }
+  hereOn() { return !!(this.c.here.enabled && this.s.map); }
+  hereState() { if (!this.s.here || this.s.here.map !== ((this.s.map && this.s.map.url) || '')) this.hereFor(); return Object.assign({}, this.s.here, { avatar: (((this.o.state && this.o.state()) || {}).user || {}).pic || '' }); }
+  emitHere() { this.o.broadcast('map-here', this.hereState()); }
+  // OBS's sources that show video, and the one picked for the game (the one you chose, or the first game / video capture).
+  async hereSources(fresh) {
+    const obs = this.o.obs && this.o.obs(); if (!obs) throw new Error('OBS isn’t set up in this app.');
+    if (!fresh && this.inputs && Date.now() - this.inputs.at < 60000) return this.inputs;
+    const r = await obs.request('GetInputList', {}), list = ((r && r.inputs) || []).map(i => ({ name: i.inputName, kind: i.unversionedInputKind || i.inputKind || '' })).filter(i => i.name && !AUDIO.test(i.kind));
+    this.inputs = { at: Date.now(), list, auto: pickSource(list) };
+    return this.inputs;
+  }
+  // A picture of the game, for the page that matches. who: 'overlay' | 'preview' | 'app' | 'test'; id: that page.
+  async frame(who, id, force) {
+    const L = this.c.here, url = this.s.map && this.s.map.url;
+    if (!force && (!L.enabled || !url || !this.s.visible)) return { skip: true, why: 'off' }; // only while the map is on screen
+    const R = { overlay: 3, preview: 2, app: 1 }, ttl = Math.max(1, +L.every || 3) * 2000 + 3000, Le = this.lease;
+    if (!force) {
+      if (Le && Le.id !== id && Date.now() - Le.at < ttl && (R[Le.who] || 0) >= (R[who] || 0)) return { skip: true, why: 'busy' }; // another page is on it
+      this.lease = { id, who, at: Date.now() };
+    }
+    const obs = this.o.obs && this.o.obs(); if (!obs || !obs.sess) throw new Error('OBS isn’t connected — set it up on the OBS card (Setup tab) first.');
+    let source = L.source; if (!source) { source = (await this.hereSources()).auto; if (!source) throw new Error('No game or video capture source found in OBS — pick the game’s source.'); }
+    const F = this.frameHit; // two overlays at once: the same picture
+    if (!force && F && F.source === source && Date.now() - F.at < 800) return F.out;
+    const img = await obs.screenshot(source, 320, 'png');
+    if (!img) throw new Error('OBS sent no picture of “' + source + '”.');
+    const out = { img, source, map: url || '', at: Date.now(), hint: this.s.here && this.s.here.map === url ? this.s.here.hint : null, console: (this.game() || {}).console || '' };
+    this.frameHit = { source, at: Date.now(), out };
+    return out;
+  }
+  // What a page found. r: { map, ok, x, y, rect, conf, cx, cy, size: { tw, th } }
+  report(r) {
+    r = r || {}; const L = this.c.here, url = this.s.map && this.s.map.url;
+    if (!url || r.map !== url) return { ok: false, stale: true }; // the map changed while it was looking
+    const H = this.hereState(), ok = !!r.ok && isFinite(+r.x) && isFinite(+r.y) && +r.conf >= (+L.minConf || 0);
+    H.conf = Math.round((+r.conf || 0) * 1000) / 1000; H.at = Date.now();
+    if (ok) {
+      const x = clamp(r.x), y = clamp(r.y), last = H.trail[H.trail.length - 1];
+      if (!last || Math.hypot(last.x - x, last.y - y) > 0.4) { H.trail.push({ x, y }); H.trail = H.trail.slice(-Math.max(1, Math.min(60, +L.trailLen || 15))); }
+      Object.assign(H, { x, y, lost: false, rect: r.rect ? { x: clamp(r.rect.x), y: clamp(r.rect.y), w: clamp(r.rect.w), h: clamp(r.rect.h) } : null });
+      if (r.size && +r.size.tw > 0) H.hint = { cx: Math.round(+r.cx || 0), cy: Math.round(+r.cy || 0), tw: Math.round(+r.size.tw), th: Math.round(+r.size.th) };
+      this.fails = 0; this.rememberHere(H);
+    } else { H.lost = true; this.fails++; }
+    delete H.avatar; this.s.here = H; this.emitHere();
+    return { ok, fails: this.fails };
+  }
+  rememberHere(H) { // per game + map, so it starts where you were next time (written to disk at most every 30 s)
+    const g = this.game(); if (!g || !H.map) return;
+    const all = this.c.herePos[g.id] = this.c.herePos[g.id] || {};
+    delete all[H.map]; all[H.map] = Object.assign({ x: H.x, y: H.y, rect: H.rect }, H.hint || {}); const ks = Object.keys(all); if (ks.length > 100) delete all[ks[0]];
+    if (Date.now() - this.posSavedAt > 30000) { this.posSavedAt = Date.now(); this.save(); }
+  }
+  forgetHere() { const g = this.game(), url = this.s.map && this.s.map.url; if (g && url && this.c.herePos[g.id]) { delete this.c.herePos[g.id][url]; this.save(); } this.hereFor(); this.emitHere(); }
+
   // ---------------------------------------------------------------- following Rich Presence
   // Called after every RetroAchievements check. When the presence text names one of this game's maps, it comes up.
   async onPresence(text) {
@@ -210,7 +284,7 @@ class Guide {
     if (!hit || (this.s.map && this.s.map.url === hit.url && this.s.visible)) return;
     this.s.results = res; this.s.index = res.indexOf(hit); this.s.followed = hit.label;
     this.note(`Rich Presence says “${t}” → ${hit.label}`);
-    if (this.s.visible || C.follow === 'show') this.show(hit); else { this.s.map = Object.assign({}, hit, { src: this.imgUrl(hit.url) }); this.s.view = { x: 50, y: 50, zoom: 1 }; this.s.pins = []; this.emit(); }
+    if (this.s.visible || C.follow === 'show') this.show(hit); else { this.s.map = Object.assign({}, hit, { src: this.imgUrl(hit.url) }); this.s.view = { x: 50, y: 50, zoom: 1 }; this.s.pins = []; this.hereFor(); this.emit(); }
   }
 
   // ---------------------------------------------------------------- the RetroAchievements guide
@@ -270,6 +344,14 @@ class Guide {
   missables() { const g = this.game(); return g ? (g.achievements || []).filter(a => /missable/i.test(a.type || '')).map(a => ({ id: a.id, title: a.title, description: a.description, earned: !!a.earned })) : []; }
 }
 
+// OBS inputs: audio ones are never the game picture; game capture first, then capture cards / cameras, then windows.
+const AUDIO = /audio|wasapi|pulse|alsa|coreaudio|jack|sck_audio/i;
+function pickSource(list) {
+  const by = re => list.find(i => re.test(i.kind));
+  return (by(/^game_capture/) || by(/^(dshow_input|av_capture_input|macos-avcapture|v4l2_input|decklink-input|ndi_source)/) || list.find(i => /game|retroarch|emu|bizhawk|snes|nes\b|capture/i.test(i.name) && !/display|monitor|screen|browser|text|image/i.test(i.kind)) ||
+    by(/^(window_capture|xcomposite_input|pipewire-window)/) || { name: '' }).name;
+}
+const clamp = v => Math.round(Math.max(0, Math.min(100, +v)) * 10) / 10;
 function abs(u, base) { try { return new URL(decode(u), base).href; } catch (e) { return u; } }
 function dedupe(l) { const seen = new Set(); return l.filter(m => { if (seen.has(m.url)) return false; seen.add(m.url); return true; }); }
 // Best matches first: every asked word in the label, then some words; own maps first on a tie.
@@ -280,5 +362,5 @@ function rank(list, q) {
   return list.map(m => [score(m), m]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 
-Guide.DEFAULTS = DEFAULTS; Guide.rank = rank;
+Guide.DEFAULTS = DEFAULTS; Guide.pickSource = pickSource; Guide.rank = rank;
 module.exports = Guide;

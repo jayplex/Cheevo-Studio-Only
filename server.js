@@ -101,7 +101,7 @@ const AlertVoice = require('./alert-voice.js');
 const alertVoice = new AlertVoice({ getConfig: () => config, tracker: true, log: m => console.log(m) });
 // 🗺️ Map & guide (/overlay/map): maps, pins, the RetroAchievements guide and step-by-step checklists (guide.js).
 const Guide = require('./guide.js');
-const mapGuide = new Guide({ root: ROOT, getConfig: () => config, state: () => state, broadcast: (e, d) => broadcast(e, d), focus: () => focusAchievement(), log: m => console.log(m) });
+const mapGuide = new Guide({ root: ROOT, getConfig: () => config, state: () => state, broadcast: (e, d) => broadcast(e, d), focus: () => focusAchievement(), log: m => console.log(m), save: () => saveConfig(), obs: () => obs });
 function publicConfig() {
   const c = JSON.parse(JSON.stringify(config));
   c.hasKey = !!config.apiKey;
@@ -938,7 +938,9 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/guide') { try { res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(path.join(ROOT, 'docs', 'USER_GUIDE.md'))); } catch (e) { return sendJson(res, 404, { error: 'Guide not found' }); } }
       if (req.method === 'GET' && p === '/api/map/img') { try { const f = await mapGuide.img(url.searchParams.get('u') || ''); return serveFile(req, res, f.file); } catch (e) { res.writeHead(502, { 'Content-Type': 'text/plain' }); return res.end(e.message); } }
       if (req.method === 'GET' && p === '/api/map') return sendJson(res, 200, Object.assign(mapGuide.state(), { missables: mapGuide.missables(), guideUrl: mapGuide.guideUrl(), game: state.game ? { id: state.game.id, title: state.game.title, console: state.game.console } : null, achievements: state.game ? state.game.achievements.map(a => ({ id: a.id, title: a.title, type: a.type || '', earned: !!a.earned })) : [], presence: (state.user || {}).richPresence || '' }));
-      if (/^\/api\/map\/(next|prev|hide|show|step-next|step-back)$/.test(p)) { try { const w = p.slice(9); if (w === 'next') mapGuide.step(1); else if (w === 'prev') mapGuide.step(-1); else if (w === 'hide') mapGuide.hide(); else if (w === 'show') mapGuide.show(null); else mapGuide.moveStep(w === 'step-next' ? 1 : -1); return sendJson(res, 200, { ok: true }); } catch (e) { return sendJson(res, 400, { error: e.message }); } } // Stream Deck buttons (GET or POST)
+      if (req.method === 'GET' && p === '/api/map/frame') { try { return sendJson(res, 200, await mapGuide.frame(String(url.searchParams.get('who') || ''), String(url.searchParams.get('id') || ''))); } catch (e) { return sendJson(res, 200, { error: e.message }); } } // 📍 a picture of the game for the page that finds it on the map
+      if (req.method === 'GET' && p === '/api/map/sources') { try { const r = await mapGuide.hereSources(true); return sendJson(res, 200, { list: r.list, auto: r.auto }); } catch (e) { return sendJson(res, 200, { list: [], auto: '', error: e.message }); } }
+      if (/^\/api\/map\/(next|prev|hide|show|step-next|step-back|here-toggle)$/.test(p)) { try { const w = p.slice(9); if (w === 'here-toggle') { mapGuide.c.here.enabled = !mapGuide.c.here.enabled; saveConfig(); mapGuide.emit(); broadcastConfig(); } else if (w === 'next') mapGuide.step(1); else if (w === 'prev') mapGuide.step(-1); else if (w === 'hide') mapGuide.hide(); else if (w === 'show') mapGuide.show(null); else mapGuide.moveStep(w === 'step-next' ? 1 : -1); return sendJson(res, 200, { ok: true }); } catch (e) { return sendJson(res, 400, { error: e.message }); } } // Stream Deck buttons (GET or POST)
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
       if (req.method === 'GET' && p === '/api/prestream') return sendJson(res, 200, prestreamState());
@@ -996,6 +998,9 @@ const server = http.createServer(async (req, res) => {
           if (w === 'steps') { if (!Array.isArray(body.list)) throw new Error('Type the steps first — one per line.'); return sendJson(res, 200, { steps: G.setSteps(body.title, body.list) }); } // typed steps only in this edition
           if (w === 'step') return sendJson(res, 200, { steps: G.moveStep(+body.d || 1) });
           if (w === 'steps-off') { G.clearSteps(); return sendJson(res, 200, { ok: true }); }
+          if (w === 'here') return sendJson(res, 200, G.report(body)); // 📍 what the page found
+          if (w === 'here-test') return sendJson(res, 200, await G.frame('test', 'test', true));
+          if (w === 'here-forget') { G.forgetHere(); return sendJson(res, 200, { ok: true }); }
           if (w === 'test-follow') { G.lastPresence = ''; await G.onPresence(String(body.text || '')); return sendJson(res, 200, { map: G.s.map, followed: G.s.followed }); }
           return sendJson(res, 404, { error: 'Unknown map action' });
         } catch (e) { return sendJson(res, 400, { error: e.message }); }
@@ -1017,6 +1022,7 @@ const server = http.createServer(async (req, res) => {
         if (body.updates) { delete body.updates.hasToken; if (typeof body.updates.token === 'string') { if (body.updates.token.startsWith('••')) delete body.updates.token; else body.updates.token = body.updates.token.trim(); } }
         const styles = body.alerts && Array.isArray(body.alerts.styles) ? body.alerts.styles.map(s => Defaults.makeStyle(s)) : null;
         delete body.huntLists; // changed only through /api/hunt
+        if (body.mapGuide) delete body.mapGuide.herePos; // 📍 spots found on each map: kept by the app (guide.js)
         if (body.alertVoice && typeof body.alertVoice.apiKey === 'string') { if (body.alertVoice.apiKey.startsWith('••')) delete body.alertVoice.apiKey; else body.alertVoice.apiKey = body.alertVoice.apiKey.trim(); }
         if (body.obs) { delete body.obs.hasPassword; if (typeof body.obs.password === 'string' && body.obs.password.startsWith('••')) delete body.obs.password; }
         Defaults.merge(config, body);
@@ -1027,6 +1033,7 @@ const server = http.createServer(async (req, res) => {
         if (body.goal) checkGoal(true);
         if ((credsChanged || body.trackSubsets !== undefined) && state.status.running) tracker.start();
         if (body.obs) obs.configChanged();
+        if (body.mapGuide) mapGuide.emit(); // the map overlay gets its new settings (📍 you are here on / off …)
         return sendJson(res, 200, publicConfig());
       }
       if (p === '/api/media/delete') {

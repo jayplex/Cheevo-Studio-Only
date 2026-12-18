@@ -177,6 +177,14 @@ class Obs {
     try { const l = await s.request('GetSceneList'), v = await s.request('GetVersion').catch(() => ({})); return { ok: true, obs: v.obsVersion || '', ws: s.version, scenes: sceneNames(l.scenes), current: l.currentProgramSceneName }; }
     finally { s.close(); }
   }
+  // A picture of what OBS shows: a source (the game capture) or, with no name, the current scene. → base64 (no data: prefix).
+  // width: scaled to this width (keeps the shape). format: 'png' (default) or 'jpg'.
+  async screenshot(source, width, format) {
+    const name = source || this.current || (await this.request('GetCurrentProgramScene')).currentProgramSceneName;
+    const d = { sourceName: name, imageFormat: format === 'jpg' ? 'jpg' : 'png' }; if (width) d.imageWidth = Math.max(8, Math.round(width));
+    const r = await this.request('GetSourceScreenshot', d);
+    return String((r && r.imageData) || '').replace(/^data:[^,]*,/, '');
+  }
   request(type, data) { if (!this.sess) return Promise.reject(new Error('OBS isn’t connected — check the OBS card.')); return this.sess.request(type, data); }
   async refresh() {
     const l = await this.request('GetSceneList');

@@ -300,3 +300,11 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
 .btn-like { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,.08); cursor: pointer; font-weight: 600; }
 .mgui-sec .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; margin: 8px 0; }
 .mgui-pinbar label.check > input[type=radio] { display: inline-block; width: auto; margin: 0; padding: 0; }
+/* 📍 You are here (Map & guide) */
+.mgui-dots i.k-me { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: #ff4f6b; box-shadow: 0 0 0 3px rgba(255,79,107,.45), 0 1px 4px #000; animation: mgui-me 1.2s ease-in-out infinite alternate; }
+.mgui-dots i.k-me.lost { opacity: .4; animation: none; }
+@keyframes mgui-me { from { box-shadow: 0 0 0 2px rgba(255,79,107,.5), 0 1px 4px #000; } to { box-shadow: 0 0 0 9px rgba(255,79,107,0), 0 1px 4px #000; } }
+.mgui-hrow { gap: 12px; align-items: flex-start; margin-top: 6px; }
+.mgui-hframe { width: 192px; max-width: 40%; image-rendering: pixelated; border-radius: 6px; border: 1px solid rgba(255,255,255,.15); }
+.mgui-hres { flex: 1; min-width: 200px; }
+.mgui-hstat { display: block; margin-top: 2px; }
