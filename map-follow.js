@@ -217,7 +217,7 @@ module.exports = function (Guide) {
     if (w === 'follow-forget') { if (g && this.s.map) { const all = this.folData().cal[g.id]; if (all) delete all[this.s.map.url]; this.save(); } }
     const mg = this.memGame(g), url = this.s.map && this.s.map.url, cal = g && url ? (this.folData().cal[g.id] || {})[url] : null;
     let read = this.memSt || null;
-    if (w === 'follow-test') { if (!mg) throw new Error('Set this game’s room address first.'); try { const [v] = await readMem(F.memHost, F.memPort, body.addr || mg.addr, 1, 600); read = { v, at: Date.now() }; } catch (e) { read = { err: e.message }; } }
+    if (w === 'follow-test') { const addr = String(body.addr || '').trim() || (mg && mg.addr); if (!addr) throw new Error('Type this game’s room address first.'); try { const [v] = await readMem(F.memHost, F.memPort, addr, 1, 600); read = { v, at: Date.now() }; } catch (e) { read = { err: e.message }; } }
     return { game: g ? g.title : '', mem: mg, read, lined: !!(cal && cal.a && cal.a.length), spots: cal && cal.a ? cal.a.length : 0, pos: this.memPos(), hud: g ? this.folData().hud[g.id] || null : null };
   };
 };
