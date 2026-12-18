@@ -66,8 +66,9 @@ function titleVariants(title, loose) {
 const decode = s => String(s || '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&copy;/g, '©').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
 
 // RetroAchievements console names → VGMaps atlas folders (used when the atlas index can't be read).
+const SHARED_FOLDERS = { 'game boy': 'GB-GBC', 'game boy color': 'GB-GBC', gb: 'GB-GBC', gbc: 'GB-GBC' };
 const FOLDERS = {
-  'nes/famicom': 'NES', nes: 'NES', 'snes/super famicom': 'SuperNES', snes: 'SuperNES', 'game boy': 'GB', 'game boy color': 'GBC', 'game boy advance': 'GBA',
+  'nes/famicom': 'NES', nes: 'NES', 'snes/super famicom': 'SuperNES', snes: 'SuperNES', 'game boy': 'GB-GBC', 'game boy color': 'GB-GBC', 'game boy advance': 'GBA',
   'genesis/mega drive': 'Genesis', 'master system': 'MasterSystem', 'game gear': 'GameGear', 'nintendo 64': 'N64', playstation: 'PSX', 'playstation 2': 'PS2',
   'pc engine/turbografx-16': 'TG16', 'pc engine cd/turbografx-cd': 'TG16', 'sega cd': 'SegaCD', '32x': '32X', saturn: 'Saturn', dreamcast: 'Dreamcast', 'nintendo ds': 'NDS',
   'atari 2600': 'Atari2600', 'atari 7800': 'Atari7800', 'atari lynx': 'Lynx', 'virtual boy': 'VirtualBoy', gamecube: 'GameCube', wonderswan: 'WonderSwan', 'neo geo pocket': 'NeoGeoPocket',
@@ -145,6 +146,7 @@ class Guide {
   // ---------------------------------------------------------------- VGMaps
   async vgFolder(consoleName) {
     const key = String(consoleName || '').toLowerCase().trim();
+    if (SHARED_FOLDERS[key]) return SHARED_FOLDERS[key]; // VGMaps keeps some consoles together (Game Boy + Color: GB-GBC)
     if (!this.folderMap) {
       this.folderMap = {};
       try {
