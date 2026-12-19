@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.1. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.2. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -246,7 +246,7 @@ a game beaten, the game-switch animation on your data overlays and an achievemen
 never your RetroAchievements key or GitHub token, so it's safe to share. **📂 Import settings…** shows what would change,
 part by part, lets you untick parts, asks before applying, and saves a safety copy in the `backups` folder first.
 Your key and RetroAchievements username on this PC stay as they are. Backups from the full edition of the app import too
-(settings this edition doesn't have are skipped). Copy the `media` folder separately.
+(settings this edition doesn't have are skipped). Tick **Include my media files** (on by default) and the export is a **.zip** with your settings *and* everything in the `media` folder — videos, sounds, images and animations. Import that .zip the same way: the preview adds a **🎞 Media files** line (how many are new or different) that you can untick. Files you already have that the backup would replace are kept in `backups/media-before-import-…` first.
 
 ### 🎯 Achievement hunt
 
@@ -313,6 +313,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.2** — 💾 Export can include your media files (a .zip), and importing it brings them back.
 - **1.35.1** — 🎯 Focus mode “next locked after the one I pick”.
 - **1.35.0** — ⚠️ missable alarm: “Only warn about” no-damage bosses, secret items and power-ups.
 - **1.34.2** — 🗺️ VGMaps finds more of your games (names written differently, accents, “Order…”, 32X / Sega CD).

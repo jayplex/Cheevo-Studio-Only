@@ -30,6 +30,8 @@ const { LaunchBox, TYPES: LB_TYPES } = require('./launchbox.js');
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const MEDIA = path.join(ROOT, 'media');
+const { BackupMedia, mediaFiles, mediaSize } = require('./backup-media'); // 💾 backups that include the media folder
+const backupMedia = new BackupMedia({ mediaDir: MEDIA, backupsDir: path.join(ROOT, 'backups') });
 const LABELS = path.join(ROOT, 'stream-labels');
 const CONFIG_FILE = process.env.CHEEVO_CONFIG || path.join(ROOT, 'config.json');
 const PORT = Number(process.env.PORT) || 4747;
@@ -969,7 +971,9 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
       if (req.method === 'GET' && p === '/api/prestream') return sendJson(res, 200, prestreamState());
+      if (req.method === 'GET' && p === '/api/backup/media-size') return sendJson(res, 200, { count: mediaFiles(MEDIA).length, bytes: mediaSize(MEDIA) });
       if (req.method === 'GET' && p === '/api/backup') { // settings only, never passwords or keys
+        if (url.searchParams.get('media') === '1') return backupMedia.send(res, exportSettings(), 'cheevo-studio-backup'); // settings + the media folder in one zip
         res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="cheevo-studio-settings-${new Date().toISOString().slice(0, 10)}.json"` });
         return res.end(JSON.stringify(exportSettings(), null, 1));
       }
@@ -994,10 +998,16 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { url: '/media/' + encodeURIComponent(final), name: final });
       }
 
+      if (p === '/api/restore/upload') { // a backup .zip (settings + media): the media waits until the import is confirmed
+        try { return sendJson(res, 200, backupMedia.stage(await readBody(req, 1536 * 1024 * 1024))); }
+        catch (e) { return sendJson(res, 400, { error: e.message === 'Too large' ? 'That zip is over 1.5 GB — too big to import here.' : e.message }); }
+      }
       if (p === '/api/restore') { // { backup, preview } → what would change; { backup, parts } → bring those parts in
         try {
           const b = JSON.parse((await readBody(req, 50 * 1024 * 1024)).toString() || '{}');
           if (b.preview) return sendJson(res, 200, SB.preview(config, b.backup, { keepLocal: true, defaults: Defaults.config() }));
+          const media = b.mediaToken ? backupMedia.apply(b.mediaToken) : null;
+          if (Array.isArray(b.parts) && !b.parts.length && media) return sendJson(res, 200, { ok: true, restored: [], media });
           safetyCopy();
           const poll = config.pollSeconds; // fixed in this edition
           const done = SB.restore(config, b.backup, Array.isArray(b.parts) ? b.parts : null, { keepLocal: true, defaults: Defaults.config() });
@@ -1005,7 +1015,7 @@ const server = http.createServer(async (req, res) => {
           if (config.alerts && Array.isArray(config.alerts.styles)) config.alerts.styles = config.alerts.styles.map(s => Defaults.makeStyle(s));
           saveConfig(); broadcastConfig(); broadcastState(); writeLabels();
           if (done.some(k => ['username', 'trackSubsets', 'hardcoreOnly'].includes(k)) && state.status.running) tracker.start();
-          return sendJson(res, 200, { ok: true, restored: done });
+          return sendJson(res, 200, { ok: true, restored: done, media });
         } catch (e) { return sendJson(res, 400, { error: e.message }); }
       }
       const body = JSON.parse((await readBody(req, 5 * 1024 * 1024)).toString() || '{}');
