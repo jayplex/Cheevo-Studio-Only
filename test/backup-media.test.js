@@ -51,3 +51,16 @@ test('export → import brings the media, keeping files it replaces', async t =>
   assert.equal(fs.existsSync(path.join(B, 'media', '.hidden')), false);
   assert.throws(() => bm.apply(st.mediaToken), /expired/);
 });
+
+test('extra files (the library map list) travel with the backup', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bkx-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const d of ['a', 'b']) fs.mkdirSync(path.join(root, d, 'media'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'a', 'library-maps.json'), '{"games":1}');
+  const mk = d => new BackupMedia({ mediaDir: path.join(root, d, 'media'), backupsDir: path.join(root, d, 'backups'), extraFiles: [path.join(root, d, 'library-maps.json')] });
+  const out = sink(); out.writeHead = () => {}; out.end = () => {};
+  await mk('a').send(out, { app: 'cheevo-studio', config: {} }, 'full');
+  const b = mk('b'), st = b.stage(out.buf());
+  assert.ok(st.mediaToken); assert.equal(st.media.count, 0);
+  b.apply(st.mediaToken);
+  assert.equal(fs.readFileSync(path.join(root, 'b', 'library-maps.json'), 'utf8'), '{"games":1}');
+});

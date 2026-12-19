@@ -72,7 +72,7 @@ function safeRel(rel) {
 }
 
 class BackupMedia {
-  // opts: mediaDir, backupsDir
+  // opts: mediaDir, backupsDir, extraFiles: [absolute paths of other files to carry along, e.g. library-maps.json]
   constructor(opts) { this.o = opts; this.pending = new Map(); }
   fileName(base) { return `${base}-${new Date().toISOString().slice(0, 10)}.zip`; }
   // GET …?media=1: the settings file and the media folder in one zip.
@@ -80,7 +80,8 @@ class BackupMedia {
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${this.fileName(base)}"`, 'Cache-Control': 'no-store' });
     const dir = this.o.mediaDir;
     const entries = [{ name: base + '.json', data: Buffer.from(JSON.stringify(backup, null, 1)) }]
-      .concat(mediaFiles(dir).map(f => { const file = path.join(dir, f); let mtime; try { mtime = fs.statSync(file).mtime; } catch (e) { /* gone */ } return { name: 'media/' + f, file, mtime }; }));
+      .concat(mediaFiles(dir).map(f => { const file = path.join(dir, f); let mtime; try { mtime = fs.statSync(file).mtime; } catch (e) { /* gone */ } return { name: 'media/' + f, file, mtime }; }))
+      .concat((this.o.extraFiles || []).filter(f => fs.existsSync(f)).map(f => ({ name: 'files/' + path.basename(f), file: f })));
     await writeZip(res, entries); res.end();
   }
   // An uploaded zip: keeps its media aside until the import is confirmed, and hands back the settings inside it.
@@ -95,9 +96,11 @@ class BackupMedia {
       bytes += f.data.length; let old = null; try { old = fs.readFileSync(path.join(dir, f.rel)); } catch (e) { /* new */ }
       if (!old) added++; else if (old.equals(f.data)) same++; else replaced++;
     }
+    const known = new Map((this.o.extraFiles || []).map(f => [path.basename(f), f]));
+    const extra = files.filter(f => /^files\//.test(f.name) && known.has(f.name.slice(6))).map(f => ({ dest: known.get(f.name.slice(6)), data: f.data }));
     for (const [k, v] of this.pending) if (Date.now() - v.at > 3600e3) this.pending.delete(k); // forget abandoned imports
-    const token = media.length ? crypto.randomBytes(9).toString('hex') : '';
-    if (token) this.pending.set(token, { at: Date.now(), media });
+    const token = media.length || extra.length ? crypto.randomBytes(9).toString('hex') : '';
+    if (token) this.pending.set(token, { at: Date.now(), media, extra });
     return { backup, mediaToken: token, media: { count: media.length, bytes, added, replaced, same } };
   }
   // Writes the staged media into the media folder. A file that would be replaced is copied to backups first.
@@ -112,6 +115,7 @@ class BackupMedia {
       if (old) { const b = path.join(keep, f.rel); fs.mkdirSync(path.dirname(b), { recursive: true }); fs.writeFileSync(b, old); replaced++; } else added++;
       fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, f.data);
     }
+    for (const f of p.extra || []) { try { fs.writeFileSync(f.dest, f.data); } catch (e) { /* a cache: it rebuilds itself */ } }
     return { added, replaced, keptIn: replaced ? path.basename(keep) : '' };
   }
 }

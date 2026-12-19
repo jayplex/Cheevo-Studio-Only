@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.2",
+  "version": "1.35.3",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.3": "\ud83d\udcbe Importing a full backup made by Stream Station (\u201cBack up everything\u201d) now brings its RetroAchievements key too, and tracking starts again by itself. Backups also carry your library map list.",
     "1.35.2": "\ud83d\udcbe Export settings can now include your media files: tick \u201cInclude my media files\u201d (on by default) to get one .zip with your settings and the whole media folder. Importing that .zip puts the media back (files it would replace are kept in the backups folder first).",
     "1.35.1": "\ud83c\udfaf Focus: new mode \u201cAutomatic \u2013 next locked after the one I pick\u201d \u2014 click a badge and the Focus moves on to the next locked achievement after it, instead of going back to the start.",
     "1.35.0": "⚠️ Missable alarm: new “🎯 Only warn about these kinds” — warns only about locked achievements that are bosses without taking damage, secret / hidden items, or power-ups & upgrades (each can be switched off), whether RetroAchievements labels them missable or not.",

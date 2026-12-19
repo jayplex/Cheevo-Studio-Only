@@ -31,7 +31,7 @@ const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const MEDIA = path.join(ROOT, 'media');
 const { BackupMedia, mediaFiles, mediaSize } = require('./backup-media'); // 💾 backups that include the media folder
-const backupMedia = new BackupMedia({ mediaDir: MEDIA, backupsDir: path.join(ROOT, 'backups') });
+const backupMedia = new BackupMedia({ mediaDir: MEDIA, backupsDir: path.join(ROOT, 'backups'), extraFiles: [path.join(ROOT, 'library-maps.json')] });
 const LABELS = path.join(ROOT, 'stream-labels');
 const CONFIG_FILE = process.env.CHEEVO_CONFIG || path.join(ROOT, 'config.json');
 const PORT = Number(process.env.PORT) || 4747;
@@ -1005,16 +1005,16 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/restore') { // { backup, preview } → what would change; { backup, parts } → bring those parts in
         try {
           const b = JSON.parse((await readBody(req, 50 * 1024 * 1024)).toString() || '{}');
-          if (b.preview) return sendJson(res, 200, SB.preview(config, b.backup, { keepLocal: true, defaults: Defaults.config() }));
+          if (b.preview) return sendJson(res, 200, SB.preview(config, b.backup, { keepLocal: b.keepLocal !== false, defaults: Defaults.config() }));
           const media = b.mediaToken ? backupMedia.apply(b.mediaToken) : null;
           if (Array.isArray(b.parts) && !b.parts.length && media) return sendJson(res, 200, { ok: true, restored: [], media });
           safetyCopy();
           const poll = config.pollSeconds; // fixed in this edition
-          const done = SB.restore(config, b.backup, Array.isArray(b.parts) ? b.parts : null, { keepLocal: true, defaults: Defaults.config() });
+          const done = SB.restore(config, b.backup, Array.isArray(b.parts) ? b.parts : null, { keepLocal: b.keepLocal !== false, defaults: Defaults.config() }); // a full backup's RetroAchievements key comes along
           config.pollSeconds = poll;
           if (config.alerts && Array.isArray(config.alerts.styles)) config.alerts.styles = config.alerts.styles.map(s => Defaults.makeStyle(s));
           saveConfig(); broadcastConfig(); broadcastState(); writeLabels();
-          if (done.some(k => ['username', 'trackSubsets', 'hardcoreOnly'].includes(k)) && state.status.running) tracker.start();
+          if (done.some(k => ['account', 'tracking', 'username', 'trackSubsets', 'hardcoreOnly'].includes(k)) && config.username && config.apiKey && (state.status.running || config.autoStart)) tracker.start();
           return sendJson(res, 200, { ok: true, restored: done, media });
         } catch (e) { return sendJson(res, 400, { error: e.message }); }
       }
