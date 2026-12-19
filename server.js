@@ -607,6 +607,11 @@ function focusAchievement() {
   const order = new Map(g.sets.map((x, i) => [x.id, i]));
   const list = g.achievements.slice().sort((a, b) => (order.get(a.setId) || 0) - (order.get(b.setId) || 0) || a.displayOrder - b.displayOrder || a.id - b.id);
   if (mode === 'next') return list.find(a => !a.earned) || null;
+  // From the badge you picked: it while it's locked, then the next locked one after it (wrapping round to the start).
+  if (mode === 'after') {
+    const i = Math.max(0, list.findIndex(a => a.id === Number(config.focusId)));
+    return list.slice(i).concat(list.slice(0, i)).find(a => !a.earned) || null;
+  }
   if (mode === 'last') return state.recent[0] || null;
   return g.achievements.find(a => a.id === Number(config.focusId)) || list.find(a => !a.earned) || null;
 }

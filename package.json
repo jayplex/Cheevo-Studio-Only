@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.0",
+  "version": "1.35.1",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.1": "\ud83c\udfaf Focus: new mode \u201cAutomatic \u2013 next locked after the one I pick\u201d \u2014 click a badge and the Focus moves on to the next locked achievement after it, instead of going back to the start.",
     "1.35.0": "⚠️ Missable alarm: new “🎯 Only warn about these kinds” — warns only about locked achievements that are bosses without taking damage, secret / hidden items, or power-ups & upgrades (each can be switched off), whether RetroAchievements labels them missable or not.",
     "1.34.2": "🗺️ VGMaps finds more games (from a check of a real 1,600-game library): names with “Order” (Castlevania: Order of Ecclesia), accented names (Pokémon), console tags (“(Sega CD)”), wording like “- Episode III” / “- Chapter X” / “- Blue” vs “Blue Version”, Sonic 3 ↔ Sonic the Hedgehog 3, Klonoa, Starfy and more. 32X and Sega CD games use VGMaps’ Genesis page; the backup folder names for DS, GameCube, Wii, Dreamcast and WonderSwan were wrong.",
     "1.34.1": "📚 The library check works with the LaunchBox link switched off — it just reads LaunchBox’s game list (artwork stays off).",

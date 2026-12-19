@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.1. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -202,6 +202,7 @@ Chooses the achievement shown on the **Current target** overlay:
 
 - **Manual** — click a badge.
 - **Automatic – next locked achievement**
+- **Automatic – next locked after the one I pick** — click a badge to set where to start. It shows that one while it's locked; once it's unlocked (or if it already was), it moves to the next locked achievement after it in the list, not back to the start. When it reaches the end it goes back to the first locked one.
 - **Automatic – last unlocked**
 
 ---
@@ -312,6 +313,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.1** — 🎯 Focus mode “next locked after the one I pick”.
 - **1.35.0** — ⚠️ missable alarm: “Only warn about” no-damage bosses, secret items and power-ups.
 - **1.34.2** — 🗺️ VGMaps finds more of your games (names written differently, accents, “Order…”, 32X / Sega CD).
 - **1.34.1** — 📚 the library check works with the LaunchBox link off.

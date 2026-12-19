@@ -1365,7 +1365,7 @@
     }).join('');
     $$('.fitem', grid).forEach(b => b.onclick = async () => {
       if (focusPick === 'hunt') { await api('/api/hunt', { action: 'toggle', id: +b.dataset.id }).catch(er => toast(er.message)); return; }
-      if (config.overlays.focus.mode !== 'manual') { config.overlays.focus.mode = 'manual'; edited('overlays'); }
+      if (!['manual', 'after'].includes(config.overlays.focus.mode)) { config.overlays.focus.mode = 'manual'; edited('overlays'); } // “after” keeps going from the badge you click
       await api('/api/focus', { id: +b.dataset.id });
     });
   }
