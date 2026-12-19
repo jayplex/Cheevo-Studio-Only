@@ -73,7 +73,7 @@ module.exports = function (Guide) {
           for (const g of list) {
             const rom = String(g.rom || '').split(/[\\/]/).pop().replace(/\.[^.]+$/, ''), m = pickRa(ras, g.title, (g.alts || []).concat(rom ? [rom] : [])), title = m && m.score >= 80 ? m.game.Title : g.title;
             let maps = [], note = '';
-            try { maps = await this.vgMapsFor({ title, console: cname, names: (this.c.vgName || {})[m && m.score >= 80 ? m.game.ID : 0] }, true); } catch (e) { note = e.message; }
+            try { maps = await this.vgMaps({ title, console: cname, names: (this.c.vgName || {})[m && m.score >= 80 ? m.game.ID : 0] }); } catch (e) { note = e.message; } // the same search as while playing (exact names first)
             rows.push({ platform: g.platform, title: g.title, ra: m && m.score >= 80 ? m.game.Title : '', raId: m && m.score >= 80 ? m.game.ID : 0, console: cname, maps: maps.length, labels: maps.slice(0, 6).map(x => x.label), folder: maps[0] ? maps[0].url.split('/Atlas/')[1].split('/')[0] : '', note });
             this.lib.done++;
             if (this.lib.done % 10 === 0 && this.o.broadcast) this.o.broadcast('maplib', { done: this.lib.done, total: this.lib.total });

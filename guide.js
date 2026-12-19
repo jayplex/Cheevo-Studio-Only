@@ -16,7 +16,11 @@ const crypto = require('crypto');
 
 const VGMAPS = (process.env.VGMAPS_URL || 'https://www.vgmaps.com').replace(/\/$/, '');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 CheevoStudio';
-const norm = s => String(s || '').toLowerCase().replace(/&amp;/g, '&').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+const norm = s => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/&amp;/g, '&').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim(); // “Pokémon” = “Pokemon”
+// A looser key for names written a bit differently: no little words (“Ninja Gaiden - Episode III” = “Ninja Gaiden III”,
+// “Battle Network 3 - Blue” = “Battle Network 3: Blue Version”), numbers as digits, word order ignored.
+const LOOSE_SKIP = new Set(['the', 'of', 'a', 'an', 'and', 'episode', 'chapter', 'version', 'edition', 'vol', 'volume']);
+const looseKey = s => { const w = [...new Set(norm(s).split(' ').map(x => ({ ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' })[x] || x).filter(x => x && !LOOSE_SKIP.has(x)))].sort(); return w.length >= 2 ? w.join(' ') : ''; };
 const squash = s => norm(s).replace(/^the /, '').replace(/\s/g, '');
 // Games that map sites list under another region's name: [RetroAchievements words, other name].
 // Which of the game's maps Rich Presence names: every telling word of the map's label must be in the presence text
@@ -48,13 +52,17 @@ const ALIASES = [['dragon quest', 'dragon warrior'], ['rockman', 'mega man'], ['
   ['super mario bros 2', 'super mario bros the lost levels'], ['super mario usa', 'super mario bros 2'], ['contra spirits', 'contra iii'], ['probotector', 'contra'], ['gradius', 'nemesis'],
   ['salamander', 'life force'], ['ninja ryukenden', 'ninja gaiden'], ['megami tensei', 'shin megami tensei'],
   ['final fantasy iv', 'final fantasy ii'], ['final fantasy vi', 'final fantasy iii'], ['mother 2', 'earthbound'], ['mother', 'earthbound beginnings'], ['makaimura', 'ghosts n goblins'],
-  ['chou makaimura', 'super ghouls n ghosts'], ['shin megami tensei', 'megami tensei'], ['kaeru no tame ni', 'frog for whom the bell tolls']];
+  ['chou makaimura', 'super ghouls n ghosts'], ['shin megami tensei', 'megami tensei'], ['kaeru no tame ni', 'frog for whom the bell tolls'],
+  ['sonic the hedgehog', 'sonic'], ['kaze no klonoa', 'klonoa'], ['densetsu no stafy', 'densetsu no starfy'], ['quest brian s journey', 'quest rpg brian s journey'], ['gg shinobi', 'shinobi']];
 const ROMAN = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
 // All the names a game might be listed under: itself, known other-region names, 2 ↔ II, without a subtitle, each half of “A | B”.
 function titleVariants(title, loose) {
   const base = String(title || '').replace(/\s*[[(].*$/, '').replace(/~[^~]*~\s*/g, '').replace(/^(.*?), (The|A|An)(?=:| -| \||$)/i, '$2 $1'), out = new Set(); // “Legend of Zelda, The: …” → “The Legend of Zelda: …”
   const add = t => { t = norm(t).replace(/^the /, ''); if (t) out.add(t); };
-  for (const part of base.split(/\s*\|\s*/)) { add(part); if (loose && /[:\-–]/.test(part)) add(part.split(/\s*[:\-–]\s*/)[0]); }
+  for (const part of base.split(/\s*\|\s*/)) {
+    add(part); if (loose && /[:\-–]/.test(part)) add(part.split(/\s*[:\-–]\s*/)[0]);
+    const two = /^(.{12,}?)\s+(?:&|and)\s+[^&]+$/i.exec(part); if (two && norm(two[1]).split(' ').length >= 4) add(two[1]); // “A Link to the Past & Four Swords” → “A Link to the Past”
+  }
   for (const n of [...out]) for (const [a, b] of ALIASES) { if (n.startsWith(a + ' ') || n === a) add(b + n.slice(a.length)); if (n.startsWith(b + ' ') || n === b) add(a + n.slice(b.length)); }
   for (const t of [...out]) {
     add(t.replace(/\b(\d{1,2})\b/g, (m, d) => ROMAN[+d] || m)); // 2 → ii
@@ -63,17 +71,18 @@ function titleVariants(title, loose) {
   }
   return [...out].filter(t => t.length >= 2);
 }
-const decode = s => String(s || '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&copy;/g, '©').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
+const ENT2 = { rsquo: "'", lsquo: "'", rdquo: '"', ldquo: '"', ndash: '-', mdash: '-', hellip: '...', szlig: 'ss', aelig: 'ae', AElig: 'AE', oelig: 'oe', trade: '™', reg: '®', apos: "'" };
+const decode = s => String(s || '').replace(/&([a-zA-Z])(acute|grave|circ|uml|tilde|ring|cedil|slash);/g, '$1').replace(/&(rsquo|lsquo|rdquo|ldquo|ndash|mdash|hellip|szlig|aelig|AElig|oelig|trade|reg|apos);/g, (m, e) => ENT2[e]).replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&copy;/g, '©').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
 
 // RetroAchievements console names → VGMaps atlas folders (used when the atlas index can't be read).
-const SHARED_FOLDERS = { 'game boy': 'GB-GBC', 'game boy color': 'GB-GBC', gb: 'GB-GBC', gbc: 'GB-GBC' };
+const SHARED_FOLDERS = { 'game boy': 'GB-GBC', 'game boy color': 'GB-GBC', gb: 'GB-GBC', gbc: 'GB-GBC', '32x': 'Genesis', 'sega cd': 'Genesis' }; // VGMaps keeps 32X and Sega CD games on the Genesis page
 const FOLDERS = {
   'nes/famicom': 'NES', nes: 'NES', 'snes/super famicom': 'SuperNES', snes: 'SuperNES', 'game boy': 'GB-GBC', 'game boy color': 'GB-GBC', 'game boy advance': 'GBA',
   'genesis/mega drive': 'Genesis', 'master system': 'MasterSystem', 'game gear': 'GameGear', 'nintendo 64': 'N64', playstation: 'PSX', 'playstation 2': 'PS2',
-  'pc engine/turbografx-16': 'TG16', 'pc engine cd/turbografx-cd': 'TG16', 'sega cd': 'SegaCD', '32x': '32X', saturn: 'Saturn', dreamcast: 'Dreamcast', 'nintendo ds': 'NDS',
-  'atari 2600': 'Atari2600', 'atari 7800': 'Atari7800', 'atari lynx': 'Lynx', 'virtual boy': 'VirtualBoy', gamecube: 'GameCube', wonderswan: 'WonderSwan', 'neo geo pocket': 'NeoGeoPocket',
-  msx: 'MSX', 'apple ii': 'AppleII', colecovision: 'ColecoVision', intellivision: 'Intellivision', psp: 'PSP', '3do interactive multiplayer': '3DO', 'atari jaguar': 'Jaguar', 'playstation portable': 'PSP', 'nintendo 3ds': '3DS', 'neo geo cd': 'NeoGeoCD'
-};
+  'pc engine/turbografx-16': 'TG16', 'pc engine cd/turbografx-cd': 'TG16', 'sega cd': 'Genesis', '32x': 'Genesis', saturn: 'Saturn', dreamcast: 'DC', 'nintendo ds': 'DS',
+  'atari 2600': 'Atari2600', 'atari 7800': 'Atari7800', 'atari lynx': 'Lynx', 'virtual boy': 'VirtualBoy', gamecube: 'GCN', wonderswan: 'WS-WSC', 'neo geo pocket': 'NeoGeoPocket',
+  msx: 'MSX', 'apple ii': 'AppleII', colecovision: 'ColecoVision', intellivision: 'Intellivision', psp: 'PSP', '3do interactive multiplayer': '3DO', 'atari jaguar': null, 'playstation portable': 'PSP', 'nintendo 3ds': '3DS', 'neo geo cd': 'NeoGeoCD'
+, wii: 'Wii' };
 // Words in VGMaps' own console names, to find the folder in its atlas index.
 const CONSOLE_WORDS = {
   'nes/famicom': ['nintendo entertainment system'], 'snes/super famicom': ['super nintendo entertainment system', 'super nintendo'], 'game boy': ['nintendo game boy', 'game boy'],
@@ -181,23 +190,27 @@ class Guide {
     const base = `${VGMAPS}/Atlas/${folder}/index.htm`, html = await this.page(base, 24), toks = this.tokens(html, base);
     const names = [].concat(game.names || [], titleVariants(game.title, loose)).map(t => norm(t).replace(/^the /, '')).filter(Boolean);
     const wantSq = [...new Set(names.map(t => t.replace(/\s/g, '')))], first = wantSq[0] || '';
+    const wantLoose = new Set(names.map(looseKey).filter(Boolean));
     // Sections start at "<Game> Maps ©"; an image link belongs to the last section heading before it.
     let cur = null; const out = [];
     for (let i = 0; i < toks.length; i++) {
       const k = toks[i];
       if (k.t === 'text') {
-        if (/poster|order|sponsor|donat/i.test(k.v)) continue; // “Order poster maps of this game from NESMaps” is not a heading
+        if (/order poster|poster maps|sponsor|donat/i.test(k.v)) continue; // “Order poster maps of this game from NESMaps” is not a heading (“Castlevania: Order Of Ecclesia” is)
         const h = /^(.*?)\s*Maps\s*(©|\(c\)|$)/.exec(k.v);
         if (h && k.v.length < 160) {
           let name = h[1];
           if (!name) for (let j = i - 1; j >= 0 && j > i - 3; j--) if (toks[j].t === 'text') { name = toks[j].v; break; } // “<b>Dragon Warrior</b> Maps ©”
-          if (name) cur = name.split(/\s+\/\s+/).map(n => norm(n.replace(/\s*\((?:j|e|u|eu|us|jp|jpn|europe|japan|usa|ntsc|pal|beta|proto|prototype|hack|unl|unlicensed)\)/gi, '')).replace(/^the /, '').replace(/\s/g, '')).filter(Boolean); // “Final Fantasy V (J)”, “Final Fantasy III / Final Fantasy VI”
+          if (name) { // “Final Fantasy V (J)”, “Lunar: Eternal Blue (Sega CD)”, “Final Fantasy III / Final Fantasy VI”, “Phantasy Star (IV): …”
+            const ns = []; for (const n of name.split(/\s+\/\s+/)) ns.push(n.replace(/\s*\([^)]*\)/g, ''), n.replace(/[()]/g, ''));
+            cur = { sq: ns.map(n => norm(n).replace(/^the /, '').replace(/\s/g, '')).filter(Boolean), loose: ns.map(looseKey).filter(Boolean) };
+          }
         }
         continue;
       }
       if (k.t !== 'img') continue;
       const file = decodeURIComponent(k.href.split('/').pop() || ''), fsq = file.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const inSection = cur && cur.some(c => wantSq.includes(c));
+      const inSection = cur && (cur.sq.some(c => wantSq.includes(c)) || cur.loose.some(c => wantLoose.has(c)));
       if (!inSection && !(first.length >= 5 && fsq.startsWith(first) && /^[^a-z0-9]/.test(file.toLowerCase().replace(/[^a-z0-9_ -]/g, '').slice(first.length) || '-'))) continue; // “SuperMetroid-…” but not “SuperMetroid2-…”
       let label = k.text && !/^\d+\s*x\s*\d+/.test(k.text) ? k.text : '';
       if (!label) { for (let j = i - 1; j >= 0 && j > i - 4; j--) if (toks[j].t === 'text' && !/^\d|kB|MB|PNG|GIF|ripped/i.test(toks[j].v)) { label = toks[j].v; break; } }
