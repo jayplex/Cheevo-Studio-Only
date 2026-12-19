@@ -176,9 +176,14 @@
       if (!finder) finder = new MapLocate.Client('/js/map-locate.js');
       const lo = { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB };
       try { await finder.setMap(S.map.src); } catch (e) { finder.misses = 99; await finder.tryOtherMaps(f, lo, S.map.src, L); throw e; } // this map won't load: try the others
+      if (S.aiMaps && S.aiMaps.length) finder.aiMaps = { urls: S.aiMaps, at: S.aiMapsAt || Date.now() }; // the AI's guesses, checked first when lost
+      if (finder.warmFor !== S.map.gameId) { // once per game: get all its maps ready for the “which map am I on?” check, in idle time
+        finder.warmFor = S.map.gameId;
+        fetch('/api/map/maps', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(x => x.json()).then(j => finder.prewarm(j.maps || [])).catch(() => {});
+      }
       const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint, fast: f.fast, tiebreak: f.tiebreak });
       await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
-      if (r.ok) finder.found(); else await finder.tryOtherMaps(f, lo, S.map.src, L);
+      if (r.ok) finder.found(); else { finder.hurry(); await finder.tryOtherMaps(f, lo, S.map.src, L); } // lost: look a bit more often until found
     } catch (e) { console.warn('📍 ' + e.message); } finally { busy = false; }
   }
   // No map on screen yet (a new game, Rich Presence names no place): check the picture against all the game's maps.

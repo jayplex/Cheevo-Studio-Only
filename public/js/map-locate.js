@@ -122,6 +122,7 @@
   function sizes(o, fw, fh) {
     const shape = fh / fw, out = [], add = (w, h) => { if (w > 8 && h > 8 && !out.some(s => Math.abs(s[0] - w) < w * 0.03 && Math.abs(s[1] - h) < h * 0.03)) out.push([w, h]); };
     if (o.last && o.last.tw) add(o.last.tw, o.last.th);
+    if (o.sizeOnly && o.sizeOnly.tw) { add(o.sizeOnly.tw, o.sizeOnly.th); return out; } // the size this game's maps already matched at: try only that
     if (+o.nativeW > 0) { add(+o.nativeW, +o.nativeH > 0 ? +o.nativeH : Math.round(o.nativeW * shape)); return out; }
     const c = NATIVE[String(o.console || '').toLowerCase()];
     if (c) { add(c[0], c[1]); add(c[0], Math.round(c[0] * shape)); }
@@ -375,7 +376,7 @@
 
   // ---------------------------------------------------------------- Web Worker: { type:'map', key, map:{w,h,d}, scale, natW, natH } then { type:'find', key, frame, opts }
   // Which of several maps the picture is on: { key → small MapIndex } kept (up to 30), each checked at every size.
-  const SCANPX = 1.5e6;
+  const SCANPX = 1.5e6, SMALLMAX = 80; // a game's whole map list stays ready (FF4 has 60); ~2 MB each
   function scanAll(small, keys, frame, o, m) {
     o = Object.assign({}, o || {}, { last: null }); if (m) motionUpdate(m, frame);
     const A = gameArea(frame, o, m), whole = A.x === 0 && A.y === 0 && A.w === frame.w && A.h === frame.h, out = [];
@@ -399,7 +400,7 @@
       const m = e.data || {};
       try {
         if (m.type === 'map') { cur = { key: m.key, index: new MapIndex(m.map, m.scale, m.natW, m.natH) }; scope.postMessage({ id: m.id, ok: true }); }
-        else if (m.type === 'small') { small.delete(m.key); small.set(m.key, new MapIndex(m.map, m.scale, m.natW, m.natH)); if (small.size > 30) small.delete(small.keys().next().value); scope.postMessage({ id: m.id, ok: true }); }
+        else if (m.type === 'small') { small.delete(m.key); small.set(m.key, new MapIndex(m.map, m.scale, m.natW, m.natH)); if (small.size > SMALLMAX) small.delete(small.keys().next().value); scope.postMessage({ id: m.id, ok: true }); }
         else if (m.type === 'scan') scope.postMessage({ id: m.id, result: scanAll(small, m.keys, m.frame, m.opts, motion) });
         else if (m.type === 'find') { if (!cur || cur.key !== m.key) throw new Error('map not loaded'); scope.postMessage({ id: m.id, result: locateGame(cur.index, m.frame, Object.assign({ mapKey: cur.key }, m.opts), motion) }); }
       } catch (er) { scope.postMessage({ id: m.id, error: er.message }); }
@@ -448,17 +449,30 @@
     return this.loading;
   };
   // Check the picture against several maps ([{ src }]) → [{ key: src, ok, conf, x, y }], best first. Maps are loaded small, once.
-  Client.prototype.scan = async function (list, frame, opts) {
+  // One map's small copy for the all-maps check (once; kept).
+  Client.prototype.addSmall = async function (mp) {
     this.smallKeys = this.smallKeys || new Set();
-    for (const mp of list) {
-      if (this.smallKeys.has(mp.src)) continue;
-      try {
-        const im = await loadImage(mp.src), W = im.naturalWidth, H = im.naturalHeight, s = Math.min(1, Math.sqrt(SCANPX / (W * H))), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
-        const g = gray(pixels(im, w, h), w, h, true);
-        await this.call({ type: 'small', key: mp.src, map: g, scale: w / W, natW: W, natH: H }, [g.d.buffer]); this.smallKeys.add(mp.src);
-        if (this.smallKeys.size > 30) this.smallKeys.delete(this.smallKeys.values().next().value);
-      } catch (e) { /* a map that won't load is skipped */ }
+    if (this.smallKeys.has(mp.src)) return;
+    try {
+      const im = await loadImage(mp.src), W = im.naturalWidth, H = im.naturalHeight, s = Math.min(1, Math.sqrt(SCANPX / (W * H))), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+      const g = gray(pixels(im, w, h), w, h, true);
+      await this.call({ type: 'small', key: mp.src, map: g, scale: w / W, natW: W, natH: H }, [g.d.buffer]); this.smallKeys.add(mp.src);
+      if (this.smallKeys.size > SMALLMAX) this.smallKeys.delete(this.smallKeys.values().next().value);
+    } catch (e) { /* a map that won't load is skipped */ }
+  };
+  // While nothing else is going on, get every map of this game ready for the all-maps check, one at a time — so the
+  // first time you're lost it answers in a moment instead of loading dozens of maps right then.
+  Client.prototype.prewarm = async function (list) {
+    const id = this.warmId = (this.warmId || 0) + 1;
+    for (const mp of (list || []).slice(0, SMALLMAX)) {
+      if (this.warmId !== id) return; // a newer game's list took over
+      if (this.smallKeys && this.smallKeys.has(mp.src)) continue;
+      await new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(r, { timeout: 2000 }) : setTimeout(r, 200)));
+      await this.addSmall(mp);
     }
+  };
+  Client.prototype.scan = async function (list, frame, opts) {
+    for (const mp of list) await this.addSmall(mp);
     const im = await loadImage(/^data:/.test(frame) ? frame : 'data:image/png;base64,' + frame), g = gray(pixels(im, im.naturalWidth, im.naturalHeight), im.naturalWidth, im.naturalHeight);
     const r = await this.call({ type: 'scan', keys: list.map(m => m.src).filter(k => this.smallKeys.has(k)), frame: g, opts }, [g.d.buffer]);
     return r.result;
@@ -467,28 +481,39 @@
   // the one it's on (the app's own routes). At most every 10 s. → { switched, label, conf } | null
   Client.prototype.tryOtherMaps = async function (f, opts, current, L) {
     this.misses = (this.misses || 0) + 1;
-    if (L.scanMaps === false || this.misses < Math.max(1, +L.scanAfter || 3) || Date.now() - (this.scanAt || 0) < 10000) return null;
-    this.scanAt = Date.now();
+    if (L.scanMaps === false || this.misses < Math.max(1, +L.scanAfter || 3)) return null;
+    const now = Date.now(), quick = now - (this.quickAt || 0) >= 2500, full = now - (this.scanAt || 0) >= 6000;
+    if (!quick && !full) return null;
     const post = (p, b) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
-    const ml = (await post('/api/map/maps')).maps || []; if (ml.length < 2) return null;
+    if (!this.mapList || now - this.mapList.at > 30000) this.mapList = { at: now, maps: (await post('/api/map/maps')).maps || [] }; // the game's maps (asked again every 30 s)
+    const ml = this.mapList.maps; if (ml.length < 2) return null;
     // Quick first: the maps you were just on and the world map, checked at full detail (a big overworld shrunk down for the
     // all-maps check below loses too much to be found). Leaving a town almost always means one of these.
-    const likely = [...(this.recent || []), ...ml.filter(m => /\b(world|overworld|world map|field)\b/i.test(m.label || '')).map(m => m.src)]
-      .filter((k, i, a) => k && k !== current && a.indexOf(k) === i && ml.some(m => m.src === k)).slice(0, 3);
-    if (likely.length) {
-      if (!this.probe) this.probe = new Client(this.url);
-      for (const k of likely) {
+    const ai = this.aiMaps && Date.now() - (this.aiMaps.at || 0) < 90000 ? ml.filter(m => this.aiMaps.urls.includes(m.url)).map(m => m.src) : []; // the 🤖 AI's guesses first
+    const likely = [...ai, ...(this.recent || []), ...ml.filter(m => /\b(world|overworld|world map|field)\b/i.test(m.label || '')).map(m => m.src)]
+      .filter((k, i, a) => k && k !== current && a.indexOf(k) === i && ml.some(m => m.src === k)).slice(0, 4);
+    if (likely.length && quick) {
+      this.quickAt = now;
+      // One matcher per likely map, kept ready (no reloading a big overworld every time); all checked at once.
+      this.probes = this.probes || new Map();
+      for (const k of likely) if (!this.probes.has(k)) { this.probes.set(k, new Client(this.url)); if (this.probes.size > 4) { const [old, c] = this.probes.entries().next().value; this.probes.delete(old); if (c.w) c.w.terminate(); } }
+      const got = await Promise.all(likely.map(k => { const c = this.probes.get(k); return c.setMap(k).then(() => c.find(f.img, Object.assign({}, opts, { last: null }))).then(r => ({ k, r })).catch(() => null); }));
+      for (const g of got.filter(Boolean).sort((a, b) => b.r.conf - a.r.conf)) {
+        const k = g.k, r = g.r;
         try {
-          await this.probe.setMap(k); const r = await this.probe.find(f.img, Object.assign({}, opts, { last: null }));
           if (r && r.ok && !r.ambiguous) {
             const m = ml.find(x => x.src === k);
             const o = await post('/api/map/open', { url: m.url, label: m.label, source: m.source, credit: m.credit, by: 'match' });
             this.misses = 0; return { switched: !o.held, label: m.label, conf: r.conf };
           }
-        } catch (e) { /* a map that won't load is skipped */ }
+        } catch (e) { /* skipped */ }
       }
     }
-    const res = await this.scan(ml, f.img, opts), best = res[0];
+    if (!full) return null;
+    this.scanAt = now;
+    // Every other time, only at the size this game already matched at (several times quicker); otherwise every size.
+    this.fullSizes = !this.fullSizes;
+    const res = await this.scan(ml, f.img, this.lastSize && !this.fullSizes ? Object.assign({}, opts, { sizeOnly: this.lastSize }) : opts), best = res[0];
     const minC = (+L.minConf || 0.6) + 0.05;
     const base = k => { const x = ml.find(mm => mm.src === k); return x ? String(x.label).replace(/\s*\([^)]*\)\s*/g, ' ').trim().toLowerCase() : k; }; // “Amazon” and “Amazon (Full)” are one place
     const rival = best && res.find(q => q.key !== best.key && base(q.key) !== base(best.key));
@@ -499,7 +524,9 @@
     return { switched: !r.held, label: m.label, conf: best.conf };
   };
   // Found on the map on screen: remember it (most recent first) so coming back to it is checked first.
-  Client.prototype.found = function () { this.misses = 0; if (this.key) this.recent = [this.key, ...(this.recent || []).filter(k => k !== this.key)].slice(0, 4); };
+  // Lost: pictures every ~1.2 s for a few seconds (not the usual every few seconds) so the right map/spot comes back sooner.
+  Client.prototype.hurry = function () { const n = Date.now(); this.lostAt = this.lostAt || n; if (n - this.lostAt < 30000 && n >= FAST.until) { FAST.until = n + 8000; FAST.ms = 1200; } }; // only the first 30 s (menus, cutscenes)
+  Client.prototype.found = function () { this.misses = 0; this.lostAt = 0; if (this.key) this.recent = [this.key, ...(this.recent || []).filter(k => k !== this.key)].slice(0, 4); };
   // frame: a data: URL or base64 PNG / JPG. → the result of locate()
   Client.prototype.find = async function (frame, opts) {
     if (!this.loading) throw new Error('no map');
@@ -516,6 +543,7 @@
     if (res && !res.ok && !res.ambiguous && res.conf >= mc - 0.15 && P && P.key === key && Date.now() - P.at < 20000 && res.size &&
       Math.abs(res.cx - P.cx) <= res.size.tw * 0.6 && Math.abs(res.cy - P.cy) <= res.size.th * 0.6) { res.ok = true; res.agreed = true; }
     this.prevHit = res && res.conf >= mc - 0.15 && !res.ambiguous ? { key, cx: res.cx, cy: res.cy, at: Date.now() } : null;
+    if (res && res.ok && res.size && res.size.tw) this.lastSize = { tw: res.size.tw, th: res.size.th }; // this game's screen size on its maps
     if (opts && +opts.fast > 0) { FAST.until = Date.now() + 15000; FAST.ms = +opts.fast; } // the app wants pictures quicker for a bit
     if (opts && opts.tiebreak && res && res.cands && res.cands.length > 1 && this.img && this.key === key) { try { res.sheet = this.sheet(im, res); } catch (e) { /* no canvas: no AI pick */ } }
     return res;
