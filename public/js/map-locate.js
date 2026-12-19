@@ -471,6 +471,23 @@
     this.scanAt = Date.now();
     const post = (p, b) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
     const ml = (await post('/api/map/maps')).maps || []; if (ml.length < 2) return null;
+    // Quick first: the maps you were just on and the world map, checked at full detail (a big overworld shrunk down for the
+    // all-maps check below loses too much to be found). Leaving a town almost always means one of these.
+    const likely = [...(this.recent || []), ...ml.filter(m => /\b(world|overworld|world map|field)\b/i.test(m.label || '')).map(m => m.src)]
+      .filter((k, i, a) => k && k !== current && a.indexOf(k) === i && ml.some(m => m.src === k)).slice(0, 3);
+    if (likely.length) {
+      if (!this.probe) this.probe = new Client(this.url);
+      for (const k of likely) {
+        try {
+          await this.probe.setMap(k); const r = await this.probe.find(f.img, Object.assign({}, opts, { last: null }));
+          if (r && r.ok && !r.ambiguous) {
+            const m = ml.find(x => x.src === k);
+            const o = await post('/api/map/open', { url: m.url, label: m.label, source: m.source, credit: m.credit, by: 'match' });
+            this.misses = 0; return { switched: !o.held, label: m.label, conf: r.conf };
+          }
+        } catch (e) { /* a map that won't load is skipped */ }
+      }
+    }
     const res = await this.scan(ml, f.img, opts), best = res[0];
     const minC = (+L.minConf || 0.6) + 0.05;
     const base = k => { const x = ml.find(mm => mm.src === k); return x ? String(x.label).replace(/\s*\([^)]*\)\s*/g, ' ').trim().toLowerCase() : k; }; // “Amazon” and “Amazon (Full)” are one place
@@ -481,7 +498,8 @@
     this.misses = 0;
     return { switched: !r.held, label: m.label, conf: best.conf };
   };
-  Client.prototype.found = function () { this.misses = 0; };
+  // Found on the map on screen: remember it (most recent first) so coming back to it is checked first.
+  Client.prototype.found = function () { this.misses = 0; if (this.key) this.recent = [this.key, ...(this.recent || []).filter(k => k !== this.key)].slice(0, 4); };
   // frame: a data: URL or base64 PNG / JPG. → the result of locate()
   Client.prototype.find = async function (frame, opts) {
     if (!this.loading) throw new Error('no map');
