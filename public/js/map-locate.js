@@ -213,6 +213,7 @@
       const r = res[0], other = res.find(q => Math.abs(q.cx - r.cx) > r.pw / 2 || Math.abs(q.cy - r.cy) > r.ph / 2);
       for (const q of res) q.near = !!near;
       r.ambiguous = !!(other && other.s > r.s - 0.03 && other.s > minConf);
+      r.margin = r.s - (other ? other.s : 0); // how far ahead of the best spot elsewhere on the map
       // look-alike rooms: every distinct spot about as good as the best (the app picks between them: 🚪 / 🧭 / 🤖 / 🎮)
       const cands = [];
       for (const q of res) if (q.s >= Math.max(minConf, r.s - 0.06) && cands.length < 8 && !cands.some(c => Math.abs(q.cx - c.cx) < r.pw / 2 && Math.abs(q.cy - c.cy) < r.ph / 2)) cands.push(q);
@@ -231,7 +232,9 @@
     if (!best || best.s < minConf + 0.1) for (const [w, h] of list) { if (whole && w === o.last.tw && h === o.last.th) continue; better(one(w, h)); if (best && best.s > 0.93) break; }
     if (!best) return { ok: false, conf: 0, flat, tried, ms: Date.now() - t0, why: flat ? 'The game picture is too plain to match (a dark or blank screen).' : 'Not found on this map.' };
     const W = map.natW, H = map.natH, pct = v => Math.round(v * 1000) / 10;
-    return { ok: best.s >= minConf, conf: Math.round(best.s * 1000) / 1000, x: pct(best.cx / W), y: pct(best.cy / H), cx: Math.round(best.cx), cy: Math.round(best.cy),
+    // A bit under the bar but clearly the only good spot on the map (map labels / colour filters lower the score): still a match.
+    const clear = !best.ambiguous && best.s >= minConf - 0.15 && (best.margin || 0) >= 0.1;
+    return { ok: best.s >= minConf || clear, clear: best.s < minConf && clear, margin: Math.round((best.margin || 0) * 1000) / 1000, conf: Math.round(best.s * 1000) / 1000, x: pct(best.cx / W), y: pct(best.cy / H), cx: Math.round(best.cx), cy: Math.round(best.cy),
       rect: { x: pct((best.cx - best.pw / 2) / W), y: pct((best.cy - best.ph / 2) / H), w: pct(best.pw / W), h: pct(best.ph / H) },
       size: { tw: Math.round(best.tw), th: Math.round(best.th) }, near: !!best.near, ambiguous: !!best.ambiguous, tried, ms: Date.now() - t0,
       cands: best.ambiguous && best.cands && best.cands.length > 1 ? best.cands.map(q => ({ x: pct(q.cx / W), y: pct(q.cy / H), cx: Math.round(q.cx), cy: Math.round(q.cy), conf: Math.round(q.s * 1000) / 1000 })) : undefined };
@@ -490,6 +493,11 @@
     const im = await loadImage(/^data:/.test(frame) ? frame : 'data:image/png;base64,' + frame), w = im.naturalWidth, h = im.naturalHeight;
     const g = gray(pixels(im, w, h), w, h);
     const r = await this.call({ type: 'find', key, frame: g, opts }, [g.d.buffer]), res = r.result;
+    // Two pictures in a row landing on the same spot, each only a little under the bar: that's where you are.
+    const mc = opts && opts.minConf != null ? +opts.minConf : 0.6, P = this.prevHit;
+    if (res && !res.ok && !res.ambiguous && res.conf >= mc - 0.15 && P && P.key === key && Date.now() - P.at < 20000 && res.size &&
+      Math.abs(res.cx - P.cx) <= res.size.tw * 0.6 && Math.abs(res.cy - P.cy) <= res.size.th * 0.6) { res.ok = true; res.agreed = true; }
+    this.prevHit = res && res.conf >= mc - 0.15 && !res.ambiguous ? { key, cx: res.cx, cy: res.cy, at: Date.now() } : null;
     if (opts && +opts.fast > 0) { FAST.until = Date.now() + 15000; FAST.ms = +opts.fast; } // the app wants pictures quicker for a bit
     if (opts && opts.tiebreak && res && res.cands && res.cands.length > 1 && this.img && this.key === key) { try { res.sheet = this.sheet(im, res); } catch (e) { /* no canvas: no AI pick */ } }
     return res;
