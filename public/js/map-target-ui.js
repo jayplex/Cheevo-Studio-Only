@@ -128,7 +128,10 @@
       { p: 'edge', l: 'Arrow on the edge + “→ right, ↑ up” when the pin is off-screen', t: 'checkbox' }], T));
     sec.insertAdjacentHTML('beforeend', `<h4>⚠️ Missable alarm</h4><p class="hint">When you get somewhere new (Rich Presence names a new place, or the map changes) and a missable achievement you still need belongs there — its words or its guide name the place — a ⚠️ card comes up on the map overlay: “Don’t leave without: …”. Once per place per session.</p>`);
     sec.appendChild(F([{ p: 'miss', l: '⚠️ Warn me about missables where I am', t: 'checkbox' }, { p: 'missSec', l: 'Card stays (seconds)', t: 'number', min: 3, max: 120 },
-      { p: 'missChallenge', l: 'Also challenge achievements (no damage, time limits …)', t: 'checkbox' }, { p: 'missPos', l: 'Card at the', t: 'select', o: [['map', 'Over the map'], ['top', 'Top of the screen'], ['middle', 'Middle'], ['bottom', 'Bottom']] }], T));
+      { p: 'missChallenge', l: 'Also challenge achievements (no damage, time limits …)', t: 'checkbox', show: o => !o.missOnly },
+      { p: 'missOnly', l: '🎯 Only warn about these kinds (labelled missable or not):', t: 'checkbox', full: true, re: true },
+      { p: 'missBoss', l: '🛡️ Bosses without taking damage', t: 'checkbox', show: o => o.missOnly }, { p: 'missSecret', l: '🔑 Secret / hidden items', t: 'checkbox', show: o => o.missOnly },
+      { p: 'missPower', l: '⚡ Power-ups & upgrades (heart pieces, energy tanks …)', t: 'checkbox', show: o => o.missOnly }, { p: 'missPos', l: 'Card at the', t: 'select', o: [['map', 'Over the map'], ['top', 'Top of the screen'], ['middle', 'Middle'], ['bottom', 'Bottom']] }], T));
     sec.insertAdjacentHTML('beforeend', '<div class="row wrap"><button class="sm" id="mt-mtest">▶ Test the card</button><button class="sm" id="mt-mcheck">🔍 Check where I am now</button><button class="sm" id="mt-mreset">🔁 Let every alarm show again</button><span class="hint mt-mout"></span></div>');
     const $ = s => sec.querySelector(s), out = $('.mt-mout');
     $('#mt-place').onclick = () => { if (!(c.S() || {}).map) return c.U.toast('Show a map first'); setArmed(!armed); };

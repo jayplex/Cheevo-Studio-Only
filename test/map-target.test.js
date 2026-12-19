@@ -84,3 +84,20 @@ test('challenge rule (copied from the main app) and direction helper', () => {
   assert.equal(Guide.direction({ x: 10, y: 80 }, { x: 60, y: 40 }).arrows, '→ right, ↑ up');
   assert.equal(Guide.TARGET_DEFAULTS.missAi, undefined);
 });
+
+test('⚠️ “Only warn about”: no-damage bosses, secret items, power-ups — whether labelled missable or not', async () => {
+  const Guide = require('../guide.js'), k = (title, description, C) => Guide.missKind({ title, description }, C || {});
+  assert.ok(k('Knight Flawless', 'Beat Knight Man without taking damage')); assert.ok(k('Untouchable', 'Defeat the Twin Dragons without getting hit'));
+  assert.ok(k('Perfect Guardian', 'Defeat Guardian with no damage')); assert.ok(!k('Speedy', 'Finish the stage without taking damage')); // no boss in it
+  assert.ok(k('Secret Path', 'Find the secret room in Wood Man’s stage')); assert.ok(k('Hidden Pearl', 'Obtain the hidden pearl'));
+  assert.ok(k('Tank Up', 'Get the energy tank in Maridia')); assert.ok(k('Powered', 'Collect the power-up in stage 2')); assert.ok(k('Hearty', 'Find a Piece of Heart'));
+  assert.ok(!k('Knight Lifer', 'Collect the 1-Up in Knight Man’s stage')); assert.ok(!k('Tomahawk', 'Beat Tomahawk Man'));
+  assert.ok(!k('Knight Flawless', 'Beat Knight Man without taking damage', { missBoss: false }), 'a kind can be switched off');
+  const game = MEGAMAN(); game.achievements.push({ id: 26, title: 'Knight Secret', description: 'Find the secret room in Knight Man’s stage', type: '' }, { id: 27, title: 'Knight Tank', description: 'Get the energy tank in Knight Man’s stage', type: '' });
+  const { g } = make({ game, focus: null }); g.tc().missOnly = true; g.tc().missAi = false;
+  await g.onPresence('In Knight Man’s stage'); for (let i = 0; i < 50 && !g.missAlarm; i++) await wait(20);
+  assert.deepEqual(g.missAlarm.items.map(i => i.title).sort(), ['Knight Flawless', 'Knight Secret', 'Knight Tank']); // not the plain 1-Up missable
+  g.missAlarm = null; g.tc().missSecret = false; g.tc().missPower = false; await g.targetApi('target-miss-reset'); await g.onPresence('Stage select'); await wait(60);
+  await g.onPresence('In Knight Man’s stage'); for (let i = 0; i < 50 && !g.missAlarm; i++) await wait(20);
+  assert.deepEqual(g.missAlarm.items.map(i => i.title), ['Knight Flawless']);
+});

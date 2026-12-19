@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.34.2. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.0. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -188,7 +188,7 @@ On **All overlays** choose one style, **Cycle** (a different one each switch) or
 **📚 Which of my games have maps?** (Map & guide; it reads your LaunchBox game list even with the LaunchBox link off) goes through your whole LaunchBox library: it finds each game on RetroAchievements (the name the map search really uses), runs the same VGMaps search, and lists the games *with maps* (and which ones) and *without*, per system too. It takes a few minutes; filter the list by name or system. The result is kept (`library-maps.json`) until you check again.
 
 - **🎯 Target pin & ➰ the way there** — click **✋ Place** and then the map preview to drop a 🎯 pin where you're heading; a moving dotted line runs from your 📍 pin to it, with an arrow at the edge when it's off-screen.
-- **⚠️ Missable alarm** — when you enter a place (Rich Presence or the map changes) with a missable you haven't got, a “Don't leave without: …” card shows over the map. Once per place.
+- **⚠️ Missable alarm** — when you enter a place (Rich Presence or the map changes) with a missable you haven't got, a “Don't leave without: …” card shows over the map. Once per place. **🎯 Only warn about these kinds:** tick it to be warned only about locked achievements that are 🛡️ bosses without taking damage, 🔑 secret / hidden items, or ⚡ power-ups & upgrades (heart pieces, energy tanks …) — labelled missable or not — each kind can be switched off.
 - **💀🏆 Deaths & unlocks on the map** — every unlock is marked with its badge where your 📍 pin was; mark deaths with **+💀 Death here** or Stream Deck `/api/map/death` — they show as a red glow. The card says where you die most.
 - **🧩 Build your own map while you play** — for games or areas VGMaps doesn't have: name it, press **Start**, and play; the app stitches your screens into a map, with a live preview, Pause, Undo and **Stop & save**. It's saved as one of your own maps, so 📍 can find you on it. Needs OBS.
 - **Stream Deck / hotkeys:** open `http://localhost:4747/api/map/next`, `/prev`, `/show`, `/hide`, `/step-next`, `/step-back`.
@@ -312,6 +312,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.0** — ⚠️ missable alarm: “Only warn about” no-damage bosses, secret items and power-ups.
 - **1.34.2** — 🗺️ VGMaps finds more of your games (names written differently, accents, “Order…”, 32X / Sega CD).
 - **1.34.1** — 📚 the library check works with the LaunchBox link off.
 - **1.34.0** — 📚 Map & guide: check which of your LaunchBox games have VGMaps maps.

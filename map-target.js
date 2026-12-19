@@ -12,7 +12,7 @@
 
 const TARGET_DEFAULTS = {
   enabled: true, autoFocus: true, color: '#3ddcff', size: 34, route: true, routeAnim: true, edge: true,
-  miss: true, missSec: 12, missChallenge: false, missPos: 'map'
+  miss: true, missSec: 12, missChallenge: false, missOnly: false, missBoss: true, missSecret: true, missPower: true, missPos: 'map'
 };
 const norm = s => String(s || '').toLowerCase().replace(/&amp;/g, '&').replace(/['’]s\b/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const STOP = /^(the|and|for|with|from|into|this|that|your|you|are|was|get|got|all|any|its|his|her|where|wheres|what|whats|how|find|show|tell|me|my|map|pin|achievement|cheevo|can|does|did|is|it|on|in|at|of|to|go|located|place|spot)$/;
@@ -21,6 +21,13 @@ const PLACE_GENERIC = /^(area|stage|level|world|room|zone|lives?|tanks?|with|fro
 // Words that name a place in Rich Presence / the map (“In Plant's Forgotten Area” → plant, forgotten …).
 const placeWords = s => String(s || '').toLowerCase().replace(/['’]s\b/g, '').split(/[^\p{L}]+/u).map(norm).filter(w => w.length >= 4 && !PLACE_GENERIC.test(w));
 const isMissable = a => /missable/i.test((a && a.type) || '');
+// ⚠️ “Only warn about”: kinds of achievement, from the title + description (any locked one of these kinds, labelled missable or not).
+const MISS_KINDS = {
+  boss: a => /\b(without|no|never)\s+(taking\s+|getting\s+|being\s+)?(any\s+)?(damage|hit|hits|hurt)\b|\bdamage(less|-free)\b|\bno[- ]?damage\b|\bhitless\b|\bflawless\b|\bwithout\s+(being|getting)\s+(hit|touched|damaged)\b/i.test(a._t) && /\b(boss|defeat|beat|kill|destroy|vanquish|slay|best)\b/i.test(a._t),
+  secret: a => /\b(secret|hidden)\b/i.test(a._t),
+  power: a => /\bpower[- ]?ups?\b|\bupgrades?\b|\benergy tanks?\b|\b[es]-?tanks?\b|\bsub-?tanks?\b|\bheart (containers?|pieces?)\b|\bpieces? of heart\b|\blife (ups?|containers?|capsules?)\b|\bheart tanks?\b/i.test(a._t)
+};
+const missKind = (a, C) => { a._t = `${a.title || ''} ${a.description || ''}`; return (C.missBoss !== false && MISS_KINDS.boss(a)) || (C.missSecret !== false && MISS_KINDS.secret(a)) || (C.missPower !== false && MISS_KINDS.power(a)); };
 // A challenge: an achievement with a condition on top of just doing something (no damage, no items, a time limit, only …).
 const CHALLENGE = /\b(without|no[- ](damage|hit|hits|death|deaths|items?|weapons?|upgrades?|special|buster|jump|dash|slide|charge|continues?|e-?tanks?|healing|magic)|never|don'?t|do not|only (the|use|using|with)|using only|under \d+|within \d+|in less than|less than \d+|before the timer|flawless|perfect|deathless|hitless|pacifist|minimal|low%|speed ?run|at least \d+ (lives|health)|full health|max(imum)? health|single life|one life|first try)\b/i;
 const isChallenge = a => CHALLENGE.test(`${(a && a.title) || ''} ${(a && a.description) || ''}`);
@@ -38,6 +45,7 @@ function direction(from, to, ratio) {
 }
 
 module.exports = function (Guide) {
+  Guide.missKind = missKind; // ⚠️ “Only warn about” (tests)
   const P = Guide.prototype;
   Guide.DEFAULTS.target = TARGET_DEFAULTS; // filled into config.mapGuide.target by tc()
   Object.assign(Guide, { TARGET_DEFAULTS, whereWords, direction, targetWords: askWords, isChallenge });
@@ -147,7 +155,7 @@ module.exports = function (Guide) {
       if (!words.length) return null;
       const key = g.id + '|' + words.slice().sort().join(' ');
       if (key === this.missKey && !force) return null; this.missKey = key;
-      const list = all.filter(a => !a.earned && (isMissable(a) || (C.missChallenge && isChallenge(a))));
+      const list = all.filter(a => !a.earned && (C.missOnly ? missKind(a, C) : (isMissable(a) || (C.missChallenge && isChallenge(a))))); // “Only warn about” picks the kinds itself
       if (!list.length) return null;
       const hits = new Map();
       for (const a of list) {
