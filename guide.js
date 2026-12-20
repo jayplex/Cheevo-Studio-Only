@@ -101,6 +101,7 @@ const DEFAULTS = {
   // ignoreTop/Bottom: % of the screen that's a status bar (not on the map).
   here: { enabled: false, source: '', every: 3, nativeW: 0, nativeH: 0, minConf: 0.6, marker: 'pin', emoji: '🎮', color: '#ff4f6b', size: 40, label: 'YOU', spotlight: false, trail: true, trailLen: 15,
     follow: true, screens: 4, searching: true, hideLost: true, hideAfter: 10, sprite: true, ignoreTop: 0, ignoreBottom: 0, area: 'auto', areaL: 0, areaR: 0, areaT: 0, areaB: 0, scanMaps: true, scanAfter: 3 },
+  looks: {}, // kept by the app: looks[gameId] = what your character looks like (🎯 pin on your character)
   herePos: {} // kept by the app: herePos[gameId][mapUrl] = the last spot found (the settings form never overwrites it)
 };
 
@@ -118,6 +119,7 @@ class Guide {
     a.sources = Object.assign({}, DEFAULTS.sources, a.sources); if (!a.maps || typeof a.maps !== 'object') a.maps = {};
     if (!a.here || typeof a.here !== 'object') a.here = {}; for (const k in DEFAULTS.here) if (a.here[k] === undefined) a.here[k] = DEFAULTS.here[k]; // filled in place: callers keep a reference
     if (!a.herePos || typeof a.herePos !== 'object' || Array.isArray(a.herePos)) a.herePos = {};
+    if (!a.looks || typeof a.looks !== 'object' || Array.isArray(a.looks)) a.looks = {};
     return a;
   }
   save() { this.o.save && this.o.save(); }
@@ -300,7 +302,7 @@ class Guide {
     if (next) { delete all[g.id]; all[g.id] = next; const ks = Object.keys(all); if (ks.length > 50) delete all[ks[0]]; } else delete all[g.id];
     this.save();
   }
-  state() { this.restoreShown(); const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; delete settings.vgName; delete settings.lastShown; const g = this.game(); return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined, vgName: g && this.c.vgName ? this.c.vgName[g.id] || '' : '' }); } // big per-game lists stay on the server
+  state() { this.restoreShown(); const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; delete settings.looks; delete settings.vgName; delete settings.lastShown; const g = this.game(); return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined, vgName: g && this.c.vgName ? this.c.vgName[g.id] || '' : '' }); } // big per-game lists stay on the server
   emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); this.rememberShown(); }
   show(map, opts) {
     opts = opts || {};
@@ -366,7 +368,7 @@ class Guide {
     if (!force && F && F.source === source && Date.now() - F.at < 400) return F.out;
     const img = await obs.screenshot(source, 320, 'png');
     if (!img) throw new Error('OBS sent no picture of “' + source + '”.');
-    const out = { img, source, map: url || '', at: Date.now(), hint: this.s.here && this.s.here.map === url ? this.s.here.hint : null, console: (this.game() || {}).console || '' };
+    const out = { img, source, map: url || '', at: Date.now(), hint: this.s.here && this.s.here.map === url ? this.s.here.hint : null, console: (this.game() || {}).console || '', look: this.lookFor() };
     this.frameHit = { source, at: Date.now(), out };
     return out;
   }
@@ -392,9 +394,28 @@ class Guide {
       if (r.size && +r.size.tw > 0) H.hint = { cx: Math.round(+r.cx || 0), cy: Math.round(+r.cy || 0), tw: Math.round(+r.size.tw), th: Math.round(+r.size.th) };
       this.fails = 0; this.rememberHere(H);
     } else if (!r.held) { H.lost = true; this.fails++; }
+    if (ok && r.look) this.learnLook(r.look);
     delete H.avatar; this.s.here = H; this.emitHere();
     return { ok, fails: this.fails };
   }
+  // 🎨 what your character looks like in this game (colours + width) and where the game keeps you on screen — learned from
+  // picks the page trusts, so the pin finds you among enemies next time. Slowly blended, so one wrong pick doesn't stick.
+  lookFor() { const g = this.game(), L = g && this.c.looks && this.c.looks[g.id]; return L && L.n >= 2 ? { h: L.h, w: L.w, pos: L.pos } : null; }
+  learnLook(k) {
+    const g = this.game(); if (!g || !k || !Array.isArray(k.h) || k.h.length !== 64) return;
+    const all = this.c.looks = this.c.looks || {}, a = all[g.id], h = k.h.map(v => Math.max(0, Math.min(1, +v || 0)));
+    const pos = k.pos && isFinite(+k.pos.x) && isFinite(+k.pos.y) ? { x: Math.max(0, Math.min(1, +k.pos.x)), y: Math.max(0, Math.min(1, +k.pos.y)) } : null;
+    if (!a) all[g.id] = { h, w: +k.w || 0, pos, n: 1, at: Date.now() };
+    else {
+      const t = k.from === 'ai' ? 0.5 : 0.15; a.h = a.h.map((v, i) => Math.round((v * (1 - t) + h[i] * t) * 1e4) / 1e4);
+      a.w = Math.round(((a.w || +k.w || 0) * (1 - t) + (+k.w || 0) * t) * 10) / 10;
+      if (pos) a.pos = a.pos ? { x: Math.round((a.pos.x * 0.9 + pos.x * 0.1) * 1e3) / 1e3, y: Math.round((a.pos.y * 0.9 + pos.y * 0.1) * 1e3) / 1e3 } : pos;
+      a.n = Math.min(999, (a.n || 1) + 1); a.at = Date.now();
+    }
+    const ks = Object.keys(all); if (ks.length > 300) delete all[ks[0]];
+    if (Date.now() - (this.lookSavedAt || 0) > 30000) { this.lookSavedAt = Date.now(); this.save(); }
+  }
+  forgetLook() { const g = this.game(); if (g && this.c.looks) { delete this.c.looks[g.id]; this.save(); } return { ok: true }; }
   rememberHere(H) { // per game + map, so it starts where you were next time (written to disk at most every 30 s)
     const g = this.game(); if (!g || !H.map) return;
     const all = this.c.herePos[g.id] = this.c.herePos[g.id] || {};

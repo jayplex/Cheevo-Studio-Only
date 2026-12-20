@@ -138,6 +138,7 @@
   let inFrame = false; try { inFrame = window.top !== window; } catch (e) { inFrame = true; }
   const ID = Math.random().toString(36).slice(2), WHO = inFrame ? 'preview' : 'overlay'; // OBS's overlay goes before the app's preview
   const mine = () => H && S && S.map && H.map === S.map.url && H.x != null && (S.settings || {}).here && S.settings.here.enabled ? H : null;
+  let glide = null;
   function drawMe(box, tx, ty, sw, sh, o) {
     const el = box.querySelector('.mg-me'), tr = box.querySelector('.mg-trail'), me = mine(), L = o.here || {};
     let spot = el.parentNode && el.parentNode.querySelector('.mg-spot');
@@ -151,7 +152,12 @@
     if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = kind === 'pin' ? `<span class="gr"></span><span class="pn">${label ? `<b>${esc(label)}</b>` : ''}${PIN}</span>` : kind === 'avatar' ? `<span class="av"><img src="${esc(me.avatar)}" alt=""></span>` : kind === 'emoji' ? `<span class="em">${esc(L.emoji || '🎮')}</span>` : kind === 'box' ? '<span class="bx"></span>' : '<i></i>'; }
     const c = el.firstElementChild, X = p => tx + p / 100 * sw, Y = p => ty + p / 100 * sh;
     if (kind === 'box' && me.rect) Object.assign(c.style, { left: X(me.rect.x) + 'px', top: Y(me.rect.y) + 'px', width: me.rect.w / 100 * sw + 'px', height: me.rect.h / 100 * sh + 'px' });
-    else for (const ch of el.children) Object.assign(ch.style, { left: X(me.x) + 'px', top: Y(me.y) + 'px' });
+    else { // 🧈 glides to each new reading (no hopping a few pixels back and forth); a real jump snaps straight there
+      const now = performance.now(), G = glide;
+      if (!G || G.map !== (S.map && S.map.url) || Math.hypot(me.x - G.x, me.y - G.y) > 12 || now - G.t > 1500) glide = { x: me.x, y: me.y, t: now, map: S.map && S.map.url };
+      else { const k = 1 - Math.exp(-(now - G.t) / 220); G.x += (me.x - G.x) * k; G.y += (me.y - G.y) * k; G.t = now; }
+      for (const ch of el.children) Object.assign(ch.style, { left: X(glide.x) + 'px', top: Y(glide.y) + 'px' });
+    }
     if (spot) { // 🔦 spotlight: the rest of the map dimmed around you
       const r = Math.max(60, me.rect ? Math.max(me.rect.w / 100 * sw, me.rect.h / 100 * sh) * 0.75 : 110);
       spot.style.background = L.spotlight ? `radial-gradient(circle at ${X(me.x)}px ${Y(me.y)}px, transparent ${r}px, rgba(0,0,0,${me.lost ? .3 : .55}) ${r * 1.9}px)` : 'none';
@@ -182,7 +188,7 @@
         finder.warmFor = S.map.gameId;
         fetch('/api/map/maps', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(x => x.json()).then(j => finder.prewarm(j.maps || [])).catch(() => {});
       }
-      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint, sprite: L.sprite, fast: f.fast, tiebreak: f.tiebreak });
+      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint, sprite: L.sprite, look: f.look, fast: f.fast, tiebreak: f.tiebreak });
       await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
       if (r.ok) finder.found(); else { finder.hurry(); await finder.tryOtherMaps(f, lo, S.map.src, L); } // lost: look a bit more often until found
     } catch (e) { console.warn('📍 ' + e.message); } finally { busy = false; }

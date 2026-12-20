@@ -1,12 +1,12 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.13",
+  "version": "1.35.14",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "mock": "node test/mock-ra.js",
-    "test": "node --test test/map-player.test.js test/backup-media.test.js test/map-locate.test.js test/map-follow.test.js test/map-library.test.js test/map-guide.test.js test/map-heat.test.js test/map-target.test.js test/map-stitch.test.js",
+    "test": "node --test test/map-player.test.js test/map-look.test.js test/backup-media.test.js test/map-locate.test.js test/map-follow.test.js test/map-library.test.js test/map-guide.test.js test/map-heat.test.js test/map-target.test.js test/map-stitch.test.js",
     "test:here": "python3 test/map_here_browser.py",
     "test:target": "python3 test/map_target_browser.py",
     "test:stitch": "python3 test/map_stitch_browser.py"
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.14": "\ud83c\udfaf Map pin on your character, smarter: it learns what your character looks like in each game (and where the game keeps you on screen), so it picks you out from enemies. Waterfalls and other busy scenery are no longer mistaken for you, ladders and poles are ignored, the plain map is shown instead of its \u201c(Enemies)\u201d copy, the pin glides instead of hopping, and the character search runs off the page's main thread so the overlay doesn't stutter. New in \ud83d\udccd You are here: \u201c\ud83c\udfa8 Forget my look in this game\u201d.",
     "1.35.13": "\ud83d\udccd Map: animated backgrounds no longer throw the search off \u2014 whatever animates or moves between two pictures (waterfalls, flowing water, flickering lights, characters) is left out of the comparison, since the map shows it differently. Mega Man 2's Bubble Man stage went from ~45% to ~73% matches (found instead of lost).",
     "1.35.12": "\ud83d\udccd Fixed: the mouse pointer (or a small emulator icon) in the game capture made the map think the game picture was wider than it is, so it searched at the wrong size and couldn't find you.",
     "1.35.11": "\ud83d\uddfa\ufe0f Fixed: the map didn't come up by itself when Rich Presence named where you are \u2014 since 1.59.0 the look-alike-room settings had taken over the \u201cSwitch the map to where I am\u201d switch. They now live separately, and with \ud83d\udccd You are here on, the map comes up on its own (new \u201cBring the map up by itself\u201d option, on by default) and hides again while it can't find you.",

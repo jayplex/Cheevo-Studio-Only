@@ -29,10 +29,10 @@ test('VGMaps printing over the middle (you under “START”) is not a character
   const M = mapAround();
   for (let j = 0; j < 22; j++) for (let i = 0; i < 70; i++) { const k = ((MG + H / 2 - 11 + j) * M.w + MG + W / 2 - 35 + i) * 4, v = (j > 5 && j < 16 && i % 7 < 3) ? 255 : 0; M.d[k] = M.d[k + 1] = M.d[k + 2] = v; }
   const F = hero(hero(piece(X, Y, W, H), W / 2 - 6, H / 2 - 8), 150, 20, [220, 80, 220]); // you (under the label) + an enemy
-  assert.equal(ML.spotRGBA(F, M, MG), null);
+  { const r = ML.spotRGBA(F, M, MG); assert.ok(!r || r.x == null, "no spot"); }
 });
 test('nothing on screen but the map: no spot', () => {
-  assert.equal(ML.spotRGBA(piece(X, Y, W, H), mapAround(), MG), null);
+  { const r = ML.spotRGBA(piece(X, Y, W, H), mapAround(), MG); assert.ok(!r || r.x == null, "no spot"); }
 });
 
 test('animated parts (a waterfall) are left out of the search, so the match stays confident', () => {
@@ -47,4 +47,27 @@ test('animated parts (a waterfall) are left out of the search, so the match stay
   const masked = ML.locate(M, shot(), { console: 'SNES/Super Famicom', mask: mk });
   assert.ok(masked.conf > plain.conf + 0.15, `${plain.conf} → ${masked.conf}`);
   assert.ok(masked.ok && Math.abs(masked.cx - 528) <= 6, JSON.stringify({ cx: masked.cx, cy: masked.cy }));
+});
+
+test('learned look: picks the character that looks like you, even away from the middle', () => {
+  const F = () => hero(hero(piece(X, Y, W, H), 20, 120), W / 2 - 6, H / 2 - 8, [200, 60, 200]); // you're the green one, bottom left
+  const first = ML.spotRGBA(F(), mapAround(), MG, { last: { x: 24, y: 125 } });
+  assert.equal(first.why, 'track'); assert.equal(first.hist.length, 64);
+  const p = ML.spotRGBA(F(), mapAround(), MG, { look: { h: first.hist, w: first.bw } });
+  near(p, 26, 128); assert.equal(p.why, 'look');
+});
+test('learned screen spot: with two look-alikes, the one where this game keeps you', () => {
+  const F = () => hero(hero(piece(X, Y, W, H), 30, 40), 150, 120);
+  near(ML.spotRGBA(F(), mapAround(), MG, { prior: { x: 156 / W, y: 128 / H } }), 156, 128);
+});
+test('flowing water: bits with differences all around them aren’t characters', () => {
+  const F = hero(piece(X, Y, W, H), 30, 120);
+  for (let y = 10; y < 70; y++) for (let x = 120; x < 180; x++) if (((x >> 2) + (y >> 2)) % 2) { const k = (y * W + x) * 4; F.d[k] = 30; F.d[k + 1] = 90; F.d[k + 2] = 250; } // a 60×60 rippling patch
+  const p = ML.spotRGBA(F, mapAround(), MG);
+  near(p, 36, 128);
+});
+test('the plain map instead of its “(Enemies)” copy', () => {
+  const ml = [{ label: 'Bubble Man (Enemies)', src: 'a' }, { label: 'Bubble Man', src: 'b' }, { label: 'Air Man (Enemies)', src: 'c' }];
+  assert.equal(ML.cleanOf(ml, ml[0]).src, 'b');
+  assert.equal(ML.cleanOf(ml, ml[2]).src, 'c'); // no plain one: keep it
 });

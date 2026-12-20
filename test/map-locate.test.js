@@ -117,7 +117,8 @@ test('a bezel around the game (static side art): the moving game picture is foun
     return bezel(g, off); };
   const m = {}; let r;
   const spots = [[500, 400], [520, 400], [540, 410], [560, 410], [580, 420]];
-  for (const [x, y] of spots) r = ML.locateGame(M, frameAt(x, y), { console: 'SNES/Super Famicom' }, m);
+  const now0 = Date.now, T0 = now0(); let tick = 0; Date.now = () => T0 + (tick += 50); // the same clock every run (the matcher waits 20 s before retrying shapes; a slow machine shouldn't change the result)
+  try { for (const [x, y] of spots) r = ML.locateGame(M, frameAt(x, y), { console: 'SNES/Super Famicom' }, m); } finally { Date.now = now0; }
   assert.strictEqual(r.area.how, 'movement'); assert.ok(Math.abs(r.area.x - 100 * 66 / 373) < 3 && Math.abs(r.area.w - 100 * 240 / 373) < 4, JSON.stringify(r.area));
   near(r, 580 + 128, 420 + 112, 6);
   // without the game area the bezel spoils it

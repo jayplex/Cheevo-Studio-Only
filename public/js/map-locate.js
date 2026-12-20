@@ -129,9 +129,10 @@
     const Ml = new Float32Array(M.w * M.h); for (let i = 0; i < Ml.length; i++) Ml[i] = lum(M.d, i * 4);
     // 1) lining up: picture px (x, y) ↔ map px (mg + dx + (x - W/2)·sx + W/2, …). Coarse on every 3rd px, then fine.
     const mAt = (sx, sy, dx, dy, x, y) => { const mx = Math.round(mg + dx + (x - W / 2) * sx + W / 2), my = Math.round(mg + dy + (y - H / 2) * sy + H / 2); return mx < 0 || my < 0 || mx >= M.w || my >= M.h ? -1 : my * M.w + mx; };
+    let keep = null; // (pixels to line up on; null = all)
     const score = (sx, sy, dx, dy, st) => {
       let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
-      for (let y = 4; y < H - 4; y += st) for (let x = 4; x < W - 4; x += st) { const j = mAt(sx, sy, dx, dy, x, y); if (j < 0) continue; const a = Fl[y * W + x], b = Ml[j]; n++; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b; }
+      for (let y = 4; y < H - 4; y += st) for (let x = 4; x < W - 4; x += st) { if (keep && !keep[y * W + x]) continue; const j = mAt(sx, sy, dx, dy, x, y); if (j < 0) continue; const a = Fl[y * W + x], b = Ml[j]; n++; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b; }
       const va = saa - sa * sa / n, vb = sbb - sb * sb / n; return n > 50 && va > 0 && vb > 0 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : -1;
     };
     let A = { sx: 1, sy: 1, dx: 0, dy: 0, s: score(1, 1, 0, 0, 3) };
@@ -147,7 +148,24 @@
         for (let dy = -lim; dy <= lim; dy += 2) for (let dx = -lim; dx <= lim; dx += 2) { const v = score(sx, sy, dx, dy, 5); if (v > A.s) A = { sx, sy, dx, dy, s: v }; }
       fine();
     }
-    if (A.s < 0.5) return null; // can't line it up well: not worth guessing
+    // a waterfall / flowing water / a big moving thing spoils lining up: line up again on the parts that fit best (the
+    // still scenery) — twice, each time leaving out what still doesn't fit
+    for (let pass = 0; pass < 3 && A.s < 0.6; pass++) {
+      const res = [], C = A; let n = 0, sa = 0, sb = 0, saa = 0, sab = 0;
+      for (let y = 4; y < H - 4; y += 2) for (let x = 4; x < W - 4; x += 2) { const j = mAt(C.sx, C.sy, C.dx, C.dy, x, y); if (j < 0) continue; const a = Fl[y * W + x], b = Ml[j]; n++; sa += a; sb += b; saa += b * b; sab += a * b; }
+      if (n < 100) break;
+      const vb = saa - sb * sb / n, gg = vb > 0 ? (sab - sa * sb / n) / vb : 1, k0 = (sa - gg * sb) / n;
+      const E = new Float32Array(N).fill(-1);
+      for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) { const j = mAt(C.sx, C.sy, C.dx, C.dy, x, y); if (j < 0) continue; const e = Math.abs(Fl[y * W + x] - (gg * Ml[j] + k0)); E[y * W + x] = e; if (!(x & 1) && !(y & 1)) res.push(e); }
+      res.sort((p2, q2) => p2 - q2); const cut = res[Math.floor(res.length * (pass ? 0.3 : 0.5))];
+      keep = new Uint8Array(N); for (let i = 0; i < N; i++) keep[i] = E[i] >= 0 && E[i] <= cut ? 1 : 0;
+      A = Object.assign({}, C, { s: score(C.sx, C.sy, C.dx, C.dy, 3) });
+      const lim = Math.max(2, Math.min(mg - 2, 10));
+      for (const sx of [0.95, 0.98, 1, 1.02, 1.05]) for (const sy of [0.95, 0.98, 1, 1.02, 1.05]) for (let dy = -lim; dy <= lim; dy += 2) for (let dx = -lim; dx <= lim; dx += 2) { const v = score(C.sx * sx, C.sy * sy, C.dx + dx, C.dy + dy, 5); if (v > A.s) A = { sx: C.sx * sx, sy: C.sy * sy, dx: C.dx + dx, dy: C.dy + dy, s: v }; }
+      fine(); A.robust = true;
+    }
+    keep = null;
+    if (A.s < 0.5) return { why: 'align', s: Math.round(A.s * 100) / 100, cands: [] }; // can't line it up well: not worth guessing
     // 2) colour fit per channel (picture ≈ g·map + k), then the difference — the smallest among the map px around
     const g = [1, 1, 1], kk = [0, 0, 0];
     for (let ch = 0; ch < 3; ch++) {
@@ -174,7 +192,7 @@
     }
     // 4) what's left, in blobs
     const vals = []; for (let i = 0; i < N; i += 3) vals.push(D[i]); vals.sort((p, q) => p - q);
-    const thr = Math.max(90, vals[Math.floor(vals.length * 0.5)] * 5);
+    const thr0 = vals[Math.floor(vals.length * 0.5)] * 5, thr = Math.max(90, Math.min(220, thr0)), busy = thr0 > 220; // (capped: busy scenery — a waterfall — shouldn't hide you; but then no guessing)
     const edge = 3, on = new Uint8Array(N);
     for (let y = edge; y < H - edge; y++) for (let x = edge; x < W - edge; x++) { const i = y * W + x; if (D[i] > thr && !isLabel[i]) on[i] = 1; }
     const blobs = [], maxW = Math.min(56, W * 0.35), maxH = Math.min(64, H * 0.4);
@@ -193,26 +211,49 @@
       }
       return out;
     };
-    const ok = q => q.n >= 12 && q.bw >= 8 && q.bh >= 8 && q.bw <= maxW && q.bh <= maxH && q.n >= q.bw * q.bh * 0.15; // characters are ≥ ~8 px each way
+    const ok = q => q.n >= 12 && q.bw >= 8 && q.bh >= 8 && q.bw <= maxW && q.bh <= maxH && q.n >= q.bw * q.bh * 0.15 && q.bh <= q.bw * 3.2 && q.bw <= q.bh * 3.2; // (a ladder or a pole isn't a character) // characters are ≥ ~8 px each way
     for (const q of group(on, 1)) {
       if (ok(q)) { blobs.push(q); continue; }
       if (q.bw <= maxW && q.bh <= maxH) continue; // too small / thin: not a character
       const sub = new Uint8Array(N); for (const j of q.px) sub[j] = 1;
       for (const r of group(sub, 0)) if (ok(r)) blobs.push(r);
     }
-    if (!blobs.length || blobs.length > 12) return null; // nothing — or too much differs (wrong spot, a menu, a cutscene)
-    // also where that is on the map, from the map area's top-left (the lining up included)
-    const pick = q => ({ A, x: q.x, y: q.y, mx: A.dx + (q.x - W / 2) * A.sx + W / 2, my: A.dy + (q.y - H / 2) * A.sy + H / 2, n: blobs.length, sure: A.s });
-    const lp = o.last, dist = (q, p) => Math.hypot(q.x - p.x, q.y - p.y), mid = { x: W / 2, y: H / 2 };
-    if (lp) { const near = blobs.filter(q => dist(q, lp) < Math.max(28, Math.min(W, H) * 0.25)).sort((p, q) => dist(p, lp) - dist(q, lp))[0]; if (near) return pick(near); }
-    const c0 = blobs.slice().sort((p, q) => dist(p, mid) - dist(q, mid))[0];
-    if (Math.abs(c0.x - mid.x) < W * 0.2 && Math.abs(c0.y - mid.y) < H * 0.2) return pick(c0);
+    // 3b) a character stands alone: one compact blob with the scenery around it matching the map. A waterfall or flowing
+    //     water differs everywhere around its bits too — those bits aren't characters.
+    for (const q of blobs) {
+      let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (const j of q.px) { const x = j % W, y = (j / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      let ring = 0, rn = 0; const R = 6;
+      for (let y = Math.max(0, y0 - R); y <= Math.min(H - 1, y1 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x1 + R); x++) { if (x >= x0 && x <= x1 && y >= y0 && y <= y1) continue; rn++; if (D[y * W + x] > thr * 0.7) ring++; }
+      q.alone = rn ? ring / rn : 0;
+      // its colours: 4×4×4 bins of the picture's pixels in the blob (what the character looks like)
+      const h = new Float32Array(64); for (const j of q.px) { const i = j * 4; h[((F.d[i] >> 6) << 4) | ((F.d[i + 1] >> 6) << 2) | (F.d[i + 2] >> 6)]++; }
+      for (let k = 0; k < 64; k++) h[k] /= q.px.length; q.hist = h;
+    }
+    const lone = blobs.filter(q => q.alone < 0.22), crowded = (busy || !lone.length) && blobs.length > 0; // all in busy scenery (you in front of a waterfall): only what you look like / where you just were can tell
+    const all = crowded && !lone.length ? blobs.slice().sort((p2, q2) => q2.pow - p2.pow).slice(0, 8) : lone;
+    const lookSim = q => { const L = o.look && o.look.h; if (!L || L.length !== 64) return 0; let s2 = 0; for (let k = 0; k < 64; k++) s2 += Math.min(q.hist[k], +L[k] || 0); const sz = o.look.w ? Math.min(q.bw, o.look.w) / Math.max(q.bw, o.look.w) : 1; return s2 * (0.7 + 0.3 * sz); };
+    // where on the map that is, from the map area's top-left (the lining up included)
+    const at = q => ({ mx: A.dx + (q.x - W / 2) * A.sx + W / 2, my: A.dy + (q.y - H / 2) * A.sy + H / 2 });
+    const cands = all.slice(0, 8).map(q => Object.assign({ x: q.x, y: q.y, bw: q.bw, bh: q.bh, hist: Array.from(q.hist) }, at(q)));
+    const none = why => ({ A, cands, why, n: all.length, crowded, blobs: blobs.length });
+    if (!all.length || (!crowded && all.length > 12)) return none(all.length ? 'busy' : 'nothing'); // nothing — or too much differs (wrong spot, a menu, a cutscene)
+    const pick = (q, why) => Object.assign({ A, x: q.x, y: q.y, bw: q.bw, bh: q.bh, hist: Array.from(q.hist), why, n: all.length, sure: A.s, cands }, at(q));
+    const lp = o.last, dist = (q, p) => Math.hypot(q.x - p.x, q.y - p.y);
+    // 1) the one that was you a moment ago
+    if (lp) { const near = all.filter(q => dist(q, lp) < Math.max(28, Math.min(W, H) * 0.25)).sort((p, q) => dist(p, lp) - dist(q, lp))[0]; if (near) return pick(near, 'track'); }
+    // 2) the one that looks like you (learned for this game)
+    if (o.look) { const sc = all.map(q => ({ q, v: lookSim(q) })).sort((p, q) => q.v - p.v); if (sc[0].v >= (crowded ? 0.6 : 0.5) && sc[0].v >= (sc[1] ? sc[1].v : 0) + 0.12) return pick(sc[0].q, 'look'); }
+    if (crowded) return none('crowded');
+    // 3) near where this game keeps you on screen (learned; else the middle)
+    const mid = o.prior && o.prior.x != null ? { x: o.prior.x * W, y: o.prior.y * H } : { x: W / 2, y: H / 2 };
+    const c0 = all.slice().sort((p, q) => dist(p, mid) - dist(q, mid))[0];
+    if (Math.abs(c0.x - mid.x) < W * 0.2 && Math.abs(c0.y - mid.y) < H * 0.2) return pick(c0, 'middle');
     // map printing over the middle of the screen (e.g. “START” where you begin): you may be hidden under it — don't guess
     let lab = 0, tot = 0; for (let y = Math.round(H * 0.38); y < H * 0.62; y++) for (let x = Math.round(W * 0.38); x < W * 0.62; x++) { tot++; lab += isLabel[y * W + x]; }
-    if (lab > tot * 0.08) return null;
-    if (blobs.length === 1) return pick(c0);
-    const byPow = blobs.slice().sort((p, q) => q.pow - p.pow);
-    return byPow[0].pow >= 1.8 * byPow[1].pow ? pick(byPow[0]) : null;
+    if (lab > tot * 0.08) return none('label');
+    if (all.length === 1) return pick(c0, 'only');
+    const byPow = all.slice().sort((p, q) => q.pow - p.pow);
+    return byPow[0].pow >= 1.8 * byPow[1].pow ? pick(byPow[0], 'strongest') : none('unsure');
   }
 
   // ---------------------------------------------------------------- the map, ready for searching
@@ -542,6 +583,7 @@
         if (m.type === 'map') { cur = { key: m.key, index: new MapIndex(m.map, m.scale, m.natW, m.natH) }; scope.postMessage({ id: m.id, ok: true }); }
         else if (m.type === 'small') { small.delete(m.key); small.set(m.key, new MapIndex(m.map, m.scale, m.natW, m.natH)); if (small.size > SMALLMAX) small.delete(small.keys().next().value); scope.postMessage({ id: m.id, ok: true }); }
         else if (m.type === 'scan') scope.postMessage({ id: m.id, result: scanAll(small, m.keys, m.frame, m.opts, motion) });
+        else if (m.type === 'spot') scope.postMessage({ id: m.id, result: spotRGBA(m.F, m.M, m.mg, m.o) }); // 🎯 off the page's thread
         else if (m.type === 'find') { if (!cur || cur.key !== m.key) throw new Error('map not loaded'); scope.postMessage({ id: m.id, result: locateGame(cur.index, m.frame, Object.assign({ mapKey: cur.key }, m.opts), motion) }); }
       } catch (er) { scope.postMessage({ id: m.id, error: er.message }); }
     };
@@ -561,6 +603,7 @@
       this.smallL = this.smallL || new Map();
       if (msg.type === 'small') { this.smallL.set(msg.key, new MapIndex(msg.map, msg.scale, msg.natW, msg.natH)); return Promise.resolve({ ok: true }); }
       if (msg.type === 'scan') return Promise.resolve({ result: scanAll(this.smallL, msg.keys, msg.frame, msg.opts, this.motion = this.motion || {}) });
+      if (msg.type === 'spot') return Promise.resolve({ result: spotRGBA(msg.F, msg.M, msg.mg, msg.o) });
       if (msg.type === 'map') { this.local = { key: msg.key, index: new MapIndex(msg.map, msg.scale, msg.natW, msg.natH) }; return Promise.resolve({ ok: true }); }
       if (!this.local || this.local.key !== msg.key) return Promise.reject(new Error('map not loaded'));
       return Promise.resolve({ result: locateGame(this.local.index, msg.frame, Object.assign({ mapKey: this.local.key }, msg.opts), this.motion = this.motion || {}) });
@@ -619,6 +662,13 @@
   };
   // 📍 Not found on the map on screen a few times in a row: check the picture against all of this game's maps and bring up
   // the one it's on (the app's own routes). At most every 10 s. → { switched, label, conf } | null
+  // 🧹 “Plant Man (Enemies)” matched: show the plain “Plant Man” instead when the game has it (same place, less clutter —
+  // and the character finder has fewer drawn enemies to mix you up with).
+  function cleanOf(ml, m) {
+    if (!m || !/enem|monster|\bfoes?\b/i.test(m.label || '')) return m;
+    const base = l => String(l || '').replace(/\([^)]*\)/g, ' ').replace(/\b(with|w\/)?\s*(enemies|enemy|monsters?|foes?)\b/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase(), b = base(m.label);
+    return ml.find(x => x !== m && base(x.label) === b && !/enem|monster|\bfoes?\b/i.test(x.label || '')) || m;
+  }
   Client.prototype.tryOtherMaps = async function (f, opts, current, L) {
     this.misses = (this.misses || 0) + 1;
     if (L.scanMaps === false || this.misses < Math.max(1, +L.scanAfter || 3)) return null;
@@ -642,7 +692,7 @@
         const k = g.k, r = g.r;
         try {
           if (r && r.ok && !r.ambiguous) {
-            const m = ml.find(x => x.src === k);
+            const m = cleanOf(ml, ml.find(x => x.src === k));
             const o = await post('/api/map/open', { url: m.url, label: m.label, source: m.source, credit: m.credit, by: 'match' });
             this.misses = 0; return { switched: !o.held, label: m.label, conf: r.conf };
           }
@@ -658,12 +708,27 @@
     const base = k => { const x = ml.find(mm => mm.src === k); return x ? String(x.label).replace(/\s*\([^)]*\)\s*/g, ' ').trim().toLowerCase() : k; }; // “Amazon” and “Amazon (Full)” are one place
     const rival = best && res.find(q => q.key !== best.key && base(q.key) !== base(best.key));
     if (!best || !best.ok || best.conf < minC || best.key === current || (rival && rival.conf > best.conf - 0.04 && rival.key !== current)) return { switched: false, conf: best ? best.conf : 0 }; // not clearly one map
-    const m = ml.find(x => x.src === best.key); if (!m) return null;
+    const m = cleanOf(ml, ml.find(x => x.src === best.key)); if (!m) return null;
     const r = await post('/api/map/open', { url: m.url, label: m.label, source: m.source, credit: m.credit, by: 'match' });
     this.misses = 0;
     return { switched: !r.held, label: m.label, conf: best.conf };
   };
   // Found on the map on screen: remember it (most recent first) so coming back to it is checked first.
+  // 🤖 Which of these is the player? The screen with the candidates numbered goes to the app's AI (main app only); the answer
+  // is followed from the next picture on and teaches what you look like.
+  Client.prototype.askPlayer = async function (key, Q, F, cands) {
+    const S = 2, cv = document.createElement('canvas'); cv.width = F.w * S; cv.height = F.h * S; const x = cv.getContext('2d');
+    const t = document.createElement('canvas'); t.width = F.w; t.height = F.h; t.getContext('2d').putImageData(new ImageData(F.d, F.w, F.h), 0, 0);
+    x.imageSmoothingEnabled = false; x.drawImage(t, 0, 0, cv.width, cv.height);
+    x.lineWidth = 3; x.font = 'bold 18px sans-serif';
+    cands.forEach((c, i) => { const bx = (c.x - c.bw / 2 - 3) * S, by = (c.y - c.bh / 2 - 3) * S; x.strokeStyle = '#ff2bd6'; x.strokeRect(bx, by, (c.bw + 6) * S, (c.bh + 6) * S); x.fillStyle = '#ff2bd6'; x.fillRect(bx, by - 20, 18, 20); x.fillStyle = '#fff'; x.fillText(String(i + 1), bx + 4, by - 4); });
+    const r = await fetch('/api/map/ai-player', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ img: cv.toDataURL('image/png'), n: cands.length }) }).then(q => q.ok ? q.json() : null);
+    const k = r && Math.round(+r.pick || 0); if (!k || k > cands.length || (r.sure != null && +r.sure < 0.5)) return null;
+    const c = cands[k - 1];
+    this.lastPlayer = { key, px: Q.x + c.mx, py: Q.y + c.my, at: Date.now(), why: 'ai', streak: 1 };
+    this.teach = { key, h: c.hist, w: c.bw };
+    return c;
+  };
   // Lost: pictures every ~1.2 s for a few seconds (not the usual every few seconds) so the right map/spot comes back sooner.
   Client.prototype.hurry = function () { const n = Date.now(); this.lostAt = this.lostAt || n; if (n - this.lostAt < 30000 && n >= FAST.until) { FAST.until = n + 8000; FAST.ms = 1200; } }; // only the first 30 s (menus, cutscenes)
   Client.prototype.found = function () { this.misses = 0; this.lostAt = 0; if (this.key) this.recent = [this.key, ...(this.recent || []).filter(k => k !== this.key)].slice(0, 4); };
@@ -692,22 +757,31 @@
         const P = res.play, Q = res.onMap, sc = im.naturalWidth / P.fw, Wd = Math.round(Q.w), Hd = Math.round(Q.h), mg = Math.round(Math.max(Wd, Hd) * 0.06) + 6;
         if (Wd >= 24 && Hd >= 24 && Wd * Hd < 1.5e6) {
           const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd; let x = cv.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-          x.drawImage(im, P.x * sc, P.y * sc, P.w * sc, P.h * sc, 0, 0, Wd, Hd); const F = { w: Wd, h: Hd, d: x.getImageData(0, 0, Wd, Hd).data };
+          x.drawImage(im, P.x * sc, P.y * sc, P.w * sc, P.h * sc, 0, 0, Wd, Hd); const Fd = x.getImageData(0, 0, Wd, Hd).data;
           const cm = document.createElement('canvas'); cm.width = Wd + 2 * mg; cm.height = Hd + 2 * mg; x = cm.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false;
-          x.drawImage(this.img, Q.x - mg, Q.y - mg, Wd + 2 * mg, Hd + 2 * mg, 0, 0, Wd + 2 * mg, Hd + 2 * mg); const M = { w: cm.width, h: cm.height, d: x.getImageData(0, 0, cm.width, cm.height).data };
-          const sp = spotRGBA(F, M, mg, { last: LP ? { x: LP.px - Q.x, y: LP.py - Q.y } : null, A: this.spotA && this.spotA.key === key ? this.spotA.A : null });
+          x.drawImage(this.img, Q.x - mg, Q.y - mg, Wd + 2 * mg, Hd + 2 * mg, 0, 0, Wd + 2 * mg, Hd + 2 * mg); const Md = x.getImageData(0, 0, cm.width, cm.height).data;
+          const so = { last: LP ? { x: LP.px - Q.x, y: LP.py - Q.y } : null, A: this.spotA && this.spotA.key === key ? this.spotA.A : null, look: opts && opts.look || null, prior: opts && opts.look && opts.look.pos || null };
+          const keepF = new Uint8ClampedArray(Fd); // (the worker gets the pixels; this copy is for asking the AI)
+          const sp = (await this.call({ type: 'spot', F: { w: Wd, h: Hd, d: Fd }, M: { w: cm.width, h: cm.height, d: Md }, mg, o: so }, [Fd.buffer, Md.buffer])).result;
           if (sp && sp.A) this.spotA = { key, A: { sx: sp.A.sx, sy: sp.A.sy, dx: 0, dy: 0 } }; // the stretch carries over (the shift doesn't)
-          if (sp) {
+          if (sp && sp.x != null) {
             const px = Q.x + sp.mx, py = Q.y + sp.my, nw = this.nat.w, nh = this.nat.h;
-            res.player = { x: Math.round(px / nw * 1000) / 10, y: Math.round(py / nh * 1000) / 10, px: Math.round(px), py: Math.round(py), sprites: sp.n };
+            res.player = { x: Math.round(px / nw * 1000) / 10, y: Math.round(py / nh * 1000) / 10, px: Math.round(px), py: Math.round(py), sprites: sp.n, why: sp.why };
             res.screenX = res.x; res.screenY = res.y; res.x = res.player.x; res.y = res.player.y; res.onPlayer = true;
-            this.lastPlayer = { key, px, py, at: Date.now() };
-          } else this.lastPlayer = null;
+            // learning what you look like (and where the game keeps you): only from picks we trust — the same character
+            // followed twice in a row, a match with what was learned, the only character there, or the AI's answer
+            const streak = sp.why === 'track' && this.lastPlayer && this.lastPlayer.why ? (this.lastPlayer.streak || 0) + 1 : 0;
+            if (this.teach && this.teach.key === key) { res.look = { h: this.teach.h, w: this.teach.w, pos: { x: sp.x / Wd, y: sp.y / Hd }, from: 'ai' }; this.teach = null; }
+            else if (streak >= 2 || sp.why === 'look' || sp.why === 'only') res.look = { h: sp.hist, w: sp.bw, pos: { x: sp.x / Wd, y: sp.y / Hd }, from: sp.why };
+            this.lastPlayer = { key, px, py, at: Date.now(), why: sp.why, streak };
+          } else {
+            this.lastPlayer = null; res.playerCands = sp && sp.cands ? sp.cands.map(c => [Math.round(c.x), Math.round(c.y), c.bw, c.bh]) : null; res.playerWhy = sp ? sp.why + (sp.s != null ? ' ' + sp.s : '') + ':' + (sp.cands || []).length + '/' + sp.blobs : 'none';
+            // several characters and no way to tell which is you: once in a while the AI says (and that teaches the look)
+            if (sp && sp.cands && sp.cands.length >= (sp.crowded ? 1 : 2) && opts && opts.aiPlayer && Date.now() - (this.aiAskAt || 0) > 45000) { this.aiAskAt = Date.now(); this.askPlayer(key, Q, { w: Wd, h: Hd, d: keepF }, sp.cands).catch(() => {}); }
+          }
         }
-      } catch (e) { /* the middle of the screen, as before */ }
+      } catch (e) { res.playerWhy = 'error: ' + e.message; } // (the middle of the screen, as before)
     }
-    if (opts && +opts.fast > 0) { FAST.until = Date.now() + 15000; FAST.ms = +opts.fast; } // the app wants pictures quicker for a bit
-    if (opts && opts.tiebreak && res && res.cands && res.cands.length > 1 && this.img && this.key === key) { try { res.sheet = this.sheet(im, res); } catch (e) { /* no canvas: no AI pick */ } }
     return res;
   };
   // 🤖 Look-alike rooms: one picture for the AI — the game now (status bar too: its little map may show the spot) and the
@@ -729,5 +803,5 @@
     return c.toDataURL('image/jpeg', 0.8);
   };
 
-  return { animMask, spotRGBA, gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
+  return { animMask, spotRGBA, cleanOf, gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
 });
