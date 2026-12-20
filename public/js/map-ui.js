@@ -85,7 +85,8 @@
       { p: 'trail', l: 'Trail of where I’ve been', t: 'checkbox' }, { p: 'trailLen', l: 'Trail length (spots)', t: 'number', min: 2, max: 60 },
       { p: 'follow', l: 'Keep me in view (the map pans along)', t: 'checkbox' }, { p: 'screens', l: 'How much to show around me (game screens wide)', t: 'number', min: 1.5, max: 20, step: 0.5 },
       { p: 'searching', l: 'Show “📍 searching…” while I’m not found', t: 'checkbox' },
-      { p: 'hideLost', l: 'Hide the map while it can’t find me (it keeps looking and comes back when it does)', t: 'checkbox' }, { p: 'hideAfter', l: 'Hide after (seconds)', t: 'number', min: 3, max: 120 }], HC));
+      { p: 'hideLost', l: 'Hide the map while it can’t find me (it keeps looking and comes back when it does)', t: 'checkbox' }, { p: 'hideAfter', l: 'Hide after (seconds)', t: 'number', min: 3, max: 120 },
+      { p: 'sprite', l: 'Put the pin on my character (not just the middle of the screen)', t: 'checkbox' }], HC));
     hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><button class="sm" id="mg-hme" title="Opens the map big — click the room you're in">📍 I'm here — click my spot</button><button class="sm primary" id="mg-htest">📸 Test now</button><button class="sm" id="mg-hforget">🗑 Forget my spot on this map</button><span class="hint">Tip: a status bar (hearts, energy) that isn’t part of the map? Set its size above so it’s left out.</span></div>
       <div class="mgui-htest hint"></div>`);
     $('#mg-hnat', hc).onchange = e => { if (e.target.value === 'custom') return; const [w, h] = e.target.value.split('x').map(Number); HC.nativeW = w; HC.nativeH = h; save(); form(box, U, onEdit); };

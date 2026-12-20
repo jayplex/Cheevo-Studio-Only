@@ -104,6 +104,45 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- where on the screen the player is
+  // The map is the level without characters, so what's on the screen but not on the map are the sprites: the player,
+  // people, enemies. Compare the matched part of the map with the picture on a small grid, group the cells that differ,
+  // and pick the player's group (near where the player was last time; otherwise the one nearest the middle of the screen,
+  // where most games keep the player). → { px, py } in real map pixels | null (nothing sprite-like found)
+  function playerSpot(map, P, best, o) {
+    const b = map.scale, pw = best.pw, ph = best.ph, c = Math.max(2, Math.min(pw, ph) / 40), GW = Math.round(pw / c), GH = Math.round(ph / c);
+    if (GW < 8 || GH < 6) return null;
+    const x0 = (best.cx - pw / 2) * b, y0 = (best.cy - ph / 2) * b;
+    if (x0 < 0 || y0 < 0 || x0 + pw * b > map.base.w + 1 || y0 + ph * b > map.base.h + 1) return null; // screen hangs off the map
+    const M = resize(crop(map.base, x0, y0, pw * b, ph * b), GW, GH).d, F = resize(P, GW, GH).d, n = GW * GH;
+    // the picture's colours/brightness differ from the map's (filters, palettes): fit frame ≈ a·map + k first
+    let sm = 0, sf = 0, smm = 0, smf = 0; for (let i = 0; i < n; i++) { sm += M[i]; sf += F[i]; smm += M[i] * M[i]; smf += M[i] * F[i]; }
+    const vm = smm - sm * sm / n, a = vm > 1e-6 ? (smf - sm * sf / n) / vm : 1, k = (sf - a * sm) / n;
+    const r = new Float32Array(n); for (let i = 0; i < n; i++) r[i] = Math.abs(F[i] - (a * M[i] + k));
+    const sorted = Array.from(r).sort((p, q) => p - q), med = sorted[n >> 1], thr = Math.max(14, med * 4, sorted[Math.floor(n * 0.97)] * 0.5);
+    const on = new Uint8Array(n); for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) if (r[y * GW + x] > thr) on[y * GW + x] = 1; // edges skipped (half-cell misalignment)
+    const seen = new Uint8Array(n), blobs = [], stack = [];
+    for (let i = 0; i < n; i++) {
+      if (!on[i] || seen[i]) continue;
+      let cnt = 0, sx = 0, sy = 0, mx0 = 1e9, mx1 = -1, my0 = 1e9, my1 = -1; stack.push(i); seen[i] = 1;
+      while (stack.length) {
+        const j = stack.pop(), x = j % GW, y = (j / GW) | 0; cnt++; sx += x; sy += y; mx0 = Math.min(mx0, x); mx1 = Math.max(mx1, x); my0 = Math.min(my0, y); my1 = Math.max(my1, y);
+        for (const q of [j - 1, j + 1, j - GW, j + GW]) if (q >= 0 && q < n && on[q] && !seen[q] && Math.abs((q % GW) - x) <= 1) { seen[q] = 1; stack.push(q); }
+      }
+      const bw = (mx1 - mx0 + 1) * c, bh = (my1 - my0 + 1) * c; // in real map pixels
+      if (cnt >= 2 && bw >= 6 && bh >= 6 && bw <= pw * 0.3 && bh <= ph * 0.35) blobs.push({ x: (sx / cnt + 0.5) * c, y: (sy / cnt + 0.5) * c, cnt });
+    }
+    if (!blobs.length || blobs.length > 25) return null; // nothing — or so many differences the match itself is off
+    const lp = o.lastPlayer, sx0 = best.cx - pw / 2, sy0 = best.cy - ph / 2;
+    const score = q => {
+      const mx = sx0 + q.x, my = sy0 + q.y;
+      if (lp && Math.hypot(mx - lp.px, my - lp.py) < Math.max(pw, ph) * 0.35) return Math.hypot(mx - lp.px, my - lp.py) / pw - 1; // follow the same sprite
+      return Math.hypot(q.x / pw - 0.5, q.y / ph - 0.5) - Math.min(0.15, q.cnt / 400);
+    };
+    const pick = blobs.sort((p, q) => score(p) - score(q))[0];
+    return { px: sx0 + pick.x, py: sy0 + pick.y, sprites: blobs.length };
+  }
+
   // ---------------------------------------------------------------- the map, ready for searching
   // base: the map in grayscale (maybe shrunk to fit MAXPX; scale = base px per real map px). Levels are made when needed.
   function MapIndex(base, scale, natW, natH) {
@@ -235,7 +274,8 @@
     const W = map.natW, H = map.natH, pct = v => Math.round(v * 1000) / 10;
     // A bit under the bar but clearly the only good spot on the map (map labels / colour filters lower the score): still a match.
     const clear = !best.ambiguous && best.s >= minConf - 0.15 && (best.margin || 0) >= 0.1;
-    return { ok: best.s >= minConf || clear, clear: best.s < minConf && clear, margin: Math.round((best.margin || 0) * 1000) / 1000, conf: Math.round(best.s * 1000) / 1000, x: pct(best.cx / W), y: pct(best.cy / H), cx: Math.round(best.cx), cy: Math.round(best.cy),
+    let me = null; if (o.player !== false && (best.s >= minConf || clear)) { try { me = playerSpot(map, P, best, o); } catch (e) { me = null; } }
+    return { player: me ? { x: pct(me.px / W), y: pct(me.py / H), px: Math.round(me.px), py: Math.round(me.py), sprites: me.sprites } : null, ok: best.s >= minConf || clear, clear: best.s < minConf && clear, margin: Math.round((best.margin || 0) * 1000) / 1000, conf: Math.round(best.s * 1000) / 1000, x: pct(best.cx / W), y: pct(best.cy / H), cx: Math.round(best.cx), cy: Math.round(best.cy),
       rect: { x: pct((best.cx - best.pw / 2) / W), y: pct((best.cy - best.ph / 2) / H), w: pct(best.pw / W), h: pct(best.ph / H) },
       size: { tw: Math.round(best.tw), th: Math.round(best.th) }, near: !!best.near, ambiguous: !!best.ambiguous, tried, ms: Date.now() - t0,
       cands: best.ambiguous && best.cands && best.cands.length > 1 ? best.cands.map(q => ({ x: pct(q.cx / W), y: pct(q.cy / H), cx: Math.round(q.cx), cy: Math.round(q.cy), conf: Math.round(q.s * 1000) / 1000 })) : undefined };
@@ -537,6 +577,8 @@
     }
     const im = await loadImage(/^data:/.test(frame) ? frame : 'data:image/png;base64,' + frame), w = im.naturalWidth, h = im.naturalHeight;
     const g = gray(pixels(im, w, h), w, h);
+    const LP = this.lastPlayer && this.lastPlayer.key === key && Date.now() - this.lastPlayer.at < 15000 ? this.lastPlayer : null;
+    opts = Object.assign({}, opts, { lastPlayer: LP, player: opts && opts.sprite === false ? false : undefined });
     const r = await this.call({ type: 'find', key, frame: g, opts }, [g.d.buffer]), res = r.result;
     // Two pictures in a row landing on the same spot, each only a little under the bar: that's where you are.
     const mc = opts && opts.minConf != null ? +opts.minConf : 0.6, P = this.prevHit;
@@ -544,6 +586,9 @@
       Math.abs(res.cx - P.cx) <= res.size.tw * 0.6 && Math.abs(res.cy - P.cy) <= res.size.th * 0.6) { res.ok = true; res.agreed = true; }
     this.prevHit = res && res.conf >= mc - 0.15 && !res.ambiguous ? { key, cx: res.cx, cy: res.cy, at: Date.now() } : null;
     if (res && res.ok && res.size && res.size.tw) this.lastSize = { tw: res.size.tw, th: res.size.th }; // this game's screen size on its maps
+    // The pin goes on your character (not just the middle of the screen) when it can be told apart from the map.
+    if (res && res.ok && res.player) { res.screenX = res.x; res.screenY = res.y; res.x = res.player.x; res.y = res.player.y; res.onPlayer = true; this.lastPlayer = { key, px: res.player.px, py: res.player.py, at: Date.now() }; }
+    else if (res && res.ok) this.lastPlayer = null;
     if (opts && +opts.fast > 0) { FAST.until = Date.now() + 15000; FAST.ms = +opts.fast; } // the app wants pictures quicker for a bit
     if (opts && opts.tiebreak && res && res.cands && res.cands.length > 1 && this.img && this.key === key) { try { res.sheet = this.sheet(im, res); } catch (e) { /* no canvas: no AI pick */ } }
     return res;
