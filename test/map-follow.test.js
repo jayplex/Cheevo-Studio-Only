@@ -135,3 +135,12 @@ test('🤖 the AI picks between look-alike rooms when moving doesn’t settle it
   asked = null; rep(g, { move: { dx: 1, dy: 0, s: 0.95, both: true }, sheet: 'data:image/jpeg;base64,AAAA' }); await new Promise(r => setTimeout(r, 30));
   assert.strictEqual(asked, null, 'at most one question every 8 s');
 });
+
+test('room-tracking settings live in mapGuide.track; the Rich Presence switch stays a plain on/off (older settings moved over)', () => {
+  const config = { mapGuide: { enabled: true, follow: { doors: false, mem: true }, here: { enabled: true } } };
+  const g = new Guide({ root: require('os').tmpdir(), getConfig: () => config, state: () => ({ game: null, user: {} }), broadcast() {} });
+  const t = g.followC();
+  assert.equal(config.mapGuide.follow, true);
+  assert.equal(t.doors, false); assert.equal(t.mem, true); assert.equal(t.hud, true);
+  assert.strictEqual(config.mapGuide.track, t);
+});

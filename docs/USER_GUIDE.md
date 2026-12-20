@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.10. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.11. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -313,6 +313,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.11** — 🗺️ Fixed: the map didn't come up by itself when Rich Presence named where you are — since 1.59.0 the look-alike-room settings had taken over the “Switch the map to where I am” switch. They now live separately, and with 📍 You are here on, the map comes up on its own (new “Bring the map up by itself” option, on by default) and hides again while it can't find you.
 - **1.35.10** — 🎯 Map pin on your character, rebuilt: it now lines the map up with your game picture exactly (emulators stretch the picture a few %), compares them in colour, skips VGMaps' printed labels, and picks your character out of whatever the map doesn't have. Tested on real TMNT and Lufia screenshots: the pin lands within a few pixels of the character; when it can't tell, it stays on the middle of the screen.
 - **1.35.9** — 📍 Character pin: VGMaps' printed labels (“START”, room letters) are no longer mistaken for your character, and when it isn't sure which sprite is you it keeps the pin in the middle of the screen instead of jumping to an enemy.
 - **1.35.8** — 📍 The map pin now goes on your character, not just the middle of the screen: whatever is on screen but not on the map (the sprites) is found and the player's one is followed — big help in games that don't keep you centred (single-screen rooms, side-scrollers). Map & guide → 📍 You are here → “Put the pin on my character”.

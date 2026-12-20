@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.10",
+  "version": "1.35.11",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.11": "\ud83d\uddfa\ufe0f Fixed: the map didn't come up by itself when Rich Presence named where you are \u2014 since 1.59.0 the look-alike-room settings had taken over the \u201cSwitch the map to where I am\u201d switch. They now live separately, and with \ud83d\udccd You are here on, the map comes up on its own (new \u201cBring the map up by itself\u201d option, on by default) and hides again while it can't find you.",
     "1.35.10": "\ud83c\udfaf Map pin on your character, rebuilt: it now lines the map up with your game picture exactly (emulators stretch the picture a few %), compares them in colour, skips VGMaps' printed labels, and picks your character out of whatever the map doesn't have. Tested on real TMNT and Lufia screenshots: the pin lands within a few pixels of the character; when it can't tell, it stays on the middle of the screen.",
     "1.35.9": "\ud83d\udccd Character pin: VGMaps' printed labels (\u201cSTART\u201d, room letters) are no longer mistaken for your character, and when it isn't sure which sprite is you it keeps the pin in the middle of the screen instead of jumping to an enemy.",
     "1.35.8": "\ud83d\udccd The map pin now goes on your character, not just the middle of the screen: whatever is on screen but not on the map (the sprites) is found and the player's one is followed \u2014 big help in games that don't keep you centred (single-screen rooms, side-scrollers). Map & guide \u2192 \ud83d\udccd You are here \u2192 \u201cPut the pin on my character\u201d.",

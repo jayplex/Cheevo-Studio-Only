@@ -94,7 +94,7 @@ const CONSOLE_WORDS = {
 };
 
 const DEFAULTS = {
-  follow: true, followHold: true, sources: { own: true, vgmaps: true }, showSec: 0, autoPan: true, panSec: 30,
+  follow: true, autoShow: true, followHold: true, sources: { own: true, vgmaps: true }, showSec: 0, autoPan: true, panSec: 30,
   position: 'right', width: 42, height: 70, theme: 'dark', anim: 'slide', radius: 16, border: '#8a6bff', showCredit: true, showLabel: true,
   guideCard: true, guideChars: 600, stepsCard: true, pinStyle: 'pulse', maps: {},
   // 📍 You are here. source: OBS source of the game ('' = pick automatically); nativeW/H: the game's screen size (0 = auto);
@@ -418,7 +418,9 @@ class Guide {
   // Called after every RetroAchievements check. When the presence text names one of this game's maps, it comes up.
   async onPresence(text) {
     this.restoreShown(); // after a restart: the saved map first, then follow
-    const C = this.c; if (!C.follow) return;
+    const C = this.c;
+    if (C.follow && typeof C.follow === 'object') { C.track = Object.assign({}, C.track || {}, C.follow); C.follow = true; } // (older settings)
+    if (!C.follow) return;
     const t = String(text || ''); if (!t || t === this.lastPresence) return; this.lastPresence = t;
     if (this.s.visible && this.s.followed === '' && this.s.map && C.followHold) return; // you picked a map yourself: leave it
     let res; try { res = await this.find(''); } catch (e) { return; }
@@ -426,7 +428,8 @@ class Guide {
     if (!hit || (this.s.map && this.s.map.url === hit.url && this.s.visible)) return;
     this.s.results = res; this.s.index = res.indexOf(hit); this.s.followed = hit.label;
     this.note(`Rich Presence says “${t}” → ${hit.label}`);
-    if (this.s.visible || C.follow === 'show') this.show(hit); else { this.s.map = Object.assign({}, hit, { src: this.imgUrl(hit.url), gameId: (this.game() || {}).id }); this.s.view = this.freshView(); this.s.pins = []; this.hereFor(); this.emit(); }
+    // up it comes when “📍 You are here” is on (it hides itself again while it can't find you), or when it was already up
+    if (this.s.visible || C.follow === 'show' || (C.autoShow !== false && C.here && C.here.enabled)) this.show(hit); else { this.s.map = Object.assign({}, hit, { src: this.imgUrl(hit.url), gameId: (this.game() || {}).id }); this.s.view = this.freshView(); this.s.pins = []; this.hereFor(); this.emit(); }
   }
 
   // ---------------------------------------------------------------- the RetroAchievements guide

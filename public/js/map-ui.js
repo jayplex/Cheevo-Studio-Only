@@ -61,7 +61,7 @@
 
     // ---------------------------------------------------------------- follow Rich Presence
     const fo = card('🧭 Follow where I am', 'RetroAchievements Rich Presence says where you are (e.g. “Samus is in Maridia”). When it names one of this game’s maps, that map comes up by itself.');
-    fo.appendChild(F([{ p: 'follow', l: 'Switch the map to where I am', t: 'checkbox' }, { p: 'followHold', l: 'Not while I’ve picked a map myself', t: 'checkbox' }]));
+    fo.appendChild(F([{ p: 'follow', l: 'Switch the map to where I am', t: 'checkbox' }, { p: 'autoShow', l: 'Bring the map up by itself when it knows where I am', t: 'checkbox' }, { p: 'followHold', l: 'Not while I’ve picked a map myself', t: 'checkbox' }]));
     fo.insertAdjacentHTML('beforeend', `<div class="row wrap"><input id="mg-pres" placeholder="Try a Rich Presence line, e.g. Samus is in Norfair" style="flex:1"><button class="sm" id="mg-pres-go">▶ Try</button></div>`);
     $('#mg-pres-go', fo).onclick = () => run(async () => { const r = await api('test-follow', { text: $('#mg-pres', fo).value }); U.toast(r.followed ? `→ ${r.followed}` : 'No map matches that'); });
 
@@ -97,7 +97,8 @@
       $('.mgui-hsrc', hc).textContent = r.error ? '⚠ ' + r.error : '';
     }).catch(() => {});
     // 🚪🧭🎮🤖 look-alike rooms (map-follow.js)
-    const FC = M.follow = Object.assign({}, D.follow || {}, M.follow || {});
+    if (M.follow && typeof M.follow === 'object') { M.track = Object.assign({}, M.track || {}, M.follow); M.follow = true; }
+    const FC = M.track = Object.assign({}, D.track || {}, M.track || {});
     hc.insertAdjacentHTML('beforeend', '<h4 class="mgui-sub">🚪 Look-alike rooms (Zelda dungeons and the like)</h4><p class="hint">One screen can match several rooms that look the same. These help the app tell which one you walked into.</p>');
     hc.appendChild(F([{ p: 'doors', l: '🚪 Door tracking — watch the screen scroll into the next room', t: 'checkbox' }, { p: 'hud', l: '🧭 Read the dot on the game’s own little map (status bar)', t: 'checkbox' }]
       .concat(U.AI_HERE === false ? [] : [{ p: 'aiPick', l: '🤖 When it still can’t tell, the AI picks the room (a model that can see pictures)', t: 'checkbox', full: true }])

@@ -11,7 +11,7 @@
 //    Legend of Zelda: $EB, 16 rooms per row — built in). Lined up from one known spot (📍 I'm here or a sure picture
 //    match), then every room change moves the pin straight away.
 //  • 🤖 (main app, map-tiebreak.js) the AI picks between the look-alike rooms from one picture (followHeld()).
-// Settings: config.mapGuide.follow. Kept by the app: mapGuide.followData = { hud: { gameId: { x, y, n } } (dot step in
+// Settings: config.mapGuide.track (before 1.70.35 they sat in mapGuide.follow, which is the Rich Presence on/off switch). Kept by the app: mapGuide.followData = { hud: { gameId: { x, y, n } } (dot step in
 // px), mem: { gameId: { addr, width } }, cal: { gameId: { mapUrl: { a: [{ v, x, y }], rw, rh } } } }.
 'use strict';
 const dgram = require('dgram');
@@ -51,11 +51,14 @@ async function readMem(host, port, addr, n, ms) {
 }
 
 module.exports = function (Guide) {
-  Guide.DEFAULTS.follow = FOLLOW; Guide.FOLLOW = FOLLOW; Guide.readMem = readMem; Guide.FOLLOW_PRESETS = PRESETS; Guide.FOLLOW_VIA = VIA;
+  Guide.DEFAULTS.track = FOLLOW; Guide.FOLLOW = FOLLOW; Guide.readMem = readMem; Guide.FOLLOW_PRESETS = PRESETS; Guide.FOLLOW_VIA = VIA;
   if (Array.isArray(Guide.KEEP) && !Guide.KEEP.includes('followData')) Guide.KEEP.push('followData');
   const P = Guide.prototype;
 
-  P.followC = function () { const a = this.c; if (!a.follow || typeof a.follow !== 'object') a.follow = {}; for (const k in FOLLOW) if (a.follow[k] === undefined) a.follow[k] = FOLLOW[k]; return a.follow; };
+  P.followC = function () {
+    const a = this.c;
+    if (a.follow && typeof a.follow === 'object') { a.track = Object.assign({}, a.track || {}, a.follow); a.follow = true; } // moved out of the presence switch (your old values win)
+    if (!a.track || typeof a.track !== 'object') a.track = {}; for (const k in FOLLOW) if (a.track[k] === undefined) a.track[k] = FOLLOW[k]; return a.track; };
   P.folData = function () { const a = this.c; if (!a.followData || typeof a.followData !== 'object' || Array.isArray(a.followData)) a.followData = {}; for (const k of ['hud', 'mem', 'cal']) if (!a.followData[k] || typeof a.followData[k] !== 'object') a.followData[k] = {}; return a.followData; };
   P.folSave = function () { clearTimeout(this.folSaveT); this.folSaveT = setTimeout(() => this.save(), 3000); if (this.folSaveT.unref) this.folSaveT.unref(); };
   // the moves added up since the pin was last placed (rooms / screens): s = scroll, h = status-bar dot
