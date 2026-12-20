@@ -56,7 +56,8 @@
   }
   // Black bars around the game (letterboxing in the capture) are cut off: only rows / columns that are black all the way.
   function trim(img) {
-    const { w, h, d } = img, dark = (n, at) => { for (let k = 0; k < n; k++) if (d[at(k)] > 24) return false; return true; };
+    // a row/column is black border even with a few bright specks on it (the mouse pointer, an emulator's little icon)
+    const { w, h, d } = img, dark = (n, at) => { let lit = 0; const max = Math.max(2, n * 0.04); for (let k = 0; k < n; k++) if (d[at(k)] > 24 && ++lit > max) return false; return true; };
     let t = 0, b = h, l = 0, r = w;
     while (t < b - 1 && dark(w, k => t * w + k)) t++;
     while (b - 1 > t && dark(w, k => (b - 1) * w + k)) b--;
