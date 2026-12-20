@@ -120,6 +120,14 @@
   //     of the screen; else the only one / a clearly strongest one. Not sure → null (the pin stays on the screen's middle).
   // F, M: { w, h, d: RGBA bytes }. F = the play area scaled to real map pixels (F.w ≈ onMap.w); M = the map around it with
   // `mg` px margin on every side. o.last = { x, y } (px in F) where you were. → { x, y, n } in F's px | null
+  // A 16×12 stamp of a picture (zero mean, unit spread) to recognise screens like battles and menus.
+  function awayThumb(g) {
+    if (!g || !g.w || !g.h) return null;
+    const t = resize(g, 16, 12), n = t.d.length; let m = 0; for (let i = 0; i < n; i++) m += t.d[i]; m /= n;
+    let v = 0; for (let i = 0; i < n; i++) v += (t.d[i] - m) ** 2; const sd = Math.sqrt(v / n); if (sd < 4) return null; // a blank screen
+    return Array.from(t.d, x => Math.round((x - m) / sd * 100) / 100);
+  }
+  function awayLike(a, b) { if (!a || !b || a.length !== b.length) return -1; let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s / a.length; }
   function spotRGBA(F, M, mg, o) {
     o = o || {};
     const W = F.w, H = F.h, N = W * H;
@@ -729,6 +737,25 @@
     this.teach = { key, h: c.hist, w: c.bw };
     return c;
   };
+  // ⚔️ Battles and menus: the game leaves the map for a while (a battle screen, the menu) and comes back to the same spot.
+  // Those screens are learned per game — after you were found again where you left — and when one shows up again the
+  // pin stays where you were (no hunting through other maps, no hiding) until you're back. Rich Presence saying you're in
+  // a battle counts too (opts.battle). At most 5 minutes in a row.
+  Client.prototype.awayCheck = function (key, res, thumb, opts) {
+    if (!res || (opts && opts.awayOff)) return;
+    const now = Date.now(), A = this.awayRun;
+    if (res.ok) {
+      const P = this.goodAt;
+      if (A && A.key === key && P && A.thumbs.length && now - A.from >= 2000 && now - A.from < 300000 && res.size && Math.abs(res.cx - P.cx) <= res.size.tw * 1.5 && Math.abs(res.cy - P.cy) <= res.size.th * 1.5) {
+        const T = A.thumbs; res.awayLearn = [T[0], T[Math.floor(T.length / 2)], T[T.length - 1]].filter((t, i, a) => a.indexOf(t) === i);
+      }
+      this.awayRun = null; this.goodAt = { key, cx: res.cx, cy: res.cy, at: now }; return;
+    }
+    const recent = this.goodAt && this.goodAt.key === key && now - this.goodAt.at < 90000;
+    if (thumb && (recent || (A && A.key === key))) { const R2 = this.awayRun = A && A.key === key ? A : { key, from: now, thumbs: [] }; if (R2.thumbs.length < 12) R2.thumbs.push(thumb); }
+    const known = thumb && (opts && opts.away || []).some(t => awayLike(thumb, t) >= 0.82);
+    if ((known || (opts && opts.battle)) && this.goodAt && this.goodAt.key === key && (!A || now - A.from < 300000)) { res.away = true; res.awayWhy = known ? 'seen' : 'presence'; }
+  };
   // Lost: pictures every ~1.2 s for a few seconds (not the usual every few seconds) so the right map/spot comes back sooner.
   Client.prototype.hurry = function () { const n = Date.now(); this.lostAt = this.lostAt || n; if (n - this.lostAt < 30000 && n >= FAST.until) { FAST.until = n + 8000; FAST.ms = 1200; } }; // only the first 30 s (menus, cutscenes)
   Client.prototype.found = function () { this.misses = 0; this.lostAt = 0; if (this.key) this.recent = [this.key, ...(this.recent || []).filter(k => k !== this.key)].slice(0, 4); };
@@ -741,7 +768,7 @@
       if (!opts.last.tw) { const n = (NATIVE[String(opts.console || '').toLowerCase()] || [256, 224]); opts.last.tw = n[0]; opts.last.th = n[1]; }
     }
     const im = await loadImage(/^data:/.test(frame) ? frame : 'data:image/png;base64,' + frame), w = im.naturalWidth, h = im.naturalHeight;
-    const g = gray(pixels(im, w, h), w, h);
+    const g = gray(pixels(im, w, h), w, h), thumb = awayThumb(g); // (before the picture goes to the worker)
     const r = await this.call({ type: 'find', key, frame: g, opts }, [g.d.buffer]), res = r.result;
     // Two pictures in a row landing on the same spot, each only a little under the bar: that's where you are.
     const mc = opts && opts.minConf != null ? +opts.minConf : 0.6, P = this.prevHit;
@@ -749,6 +776,7 @@
       Math.abs(res.cx - P.cx) <= res.size.tw * 0.6 && Math.abs(res.cy - P.cy) <= res.size.th * 0.6) { res.ok = true; res.agreed = true; }
     this.prevHit = res && res.conf >= mc - 0.15 && !res.ambiguous ? { key, cx: res.cx, cy: res.cy, at: Date.now() } : null;
     if (res && res.ok && res.size && res.size.tw) this.lastSize = { tw: res.size.tw, th: res.size.th }; // this game's screen size on its maps
+    this.awayCheck(key, res, thumb, opts);
     // The pin goes on your character (not just the middle of the screen) when it can be told apart from the map.
     // 🎯 the pin on your character (not just the middle of the screen), when it can be picked out
     if (res && res.ok && !(opts && opts.sprite === false) && res.play && res.onMap && this.img) {
@@ -803,5 +831,5 @@
     return c.toDataURL('image/jpeg', 0.8);
   };
 
-  return { animMask, spotRGBA, cleanOf, gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
+  return { awayThumb, awayLike, animMask, spotRGBA, cleanOf, gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
 });

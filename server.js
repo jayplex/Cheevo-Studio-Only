@@ -1069,7 +1069,7 @@ const server = http.createServer(async (req, res) => {
         if (body.mapGuide) { delete body.mapGuide.vgName; delete body.mapGuide.lastShown; delete body.mapGuide.zoom; } // the map on screen per game: kept by the app
         if (body.mapGuide) delete body.mapGuide.vgName; // the name VGMaps uses for a game: changed only through /api/map/name
         if (body.mapGuide) delete body.mapGuide.heatData; // 💀🏆 marks on the maps: kept by the app (map-heat.js)
-        if (body.mapGuide) { delete body.mapGuide.herePos; delete body.mapGuide.looks; } // 📍 spots found on each map: kept by the app (guide.js)
+        if (body.mapGuide) { delete body.mapGuide.herePos; delete body.mapGuide.looks; delete body.mapGuide.away; } // 📍 spots found on each map: kept by the app (guide.js)
         if (body.mapGuide) delete body.mapGuide.targets; // 🎯 pins per game + map + achievement: kept by the app (map-target.js)
         if (body.alertVoice && typeof body.alertVoice.apiKey === 'string') { if (body.alertVoice.apiKey.startsWith('••')) delete body.alertVoice.apiKey; else body.alertVoice.apiKey = body.alertVoice.apiKey.trim(); }
         if (body.obs) { delete body.obs.hasPassword; if (typeof body.obs.password === 'string' && body.obs.password.startsWith('••')) delete body.obs.password; }

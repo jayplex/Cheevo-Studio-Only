@@ -48,3 +48,38 @@ test('AI: which boxed one is the player', { skip: !HAS_AI }, async () => {
   g.c.here.aiPlayer = false; assert.equal(g.canSeePlayer(), false);
   assert.equal((await g.aiPlayer({ img: 'nope', n: 3 })).pick, 0);
 });
+
+// ---------------------------------------------------------------- ⚔️ battles and menus
+const ML = require('../public/js/map-locate.js');
+const pic = (seed, w = 64, h = 48) => { const d = new Float32Array(w * h), fx = 0.05 + (seed % 7) * 0.07, fy = 0.31 - (seed % 5) * 0.06; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[y * w + x] = 128 + 90 * Math.sin(x * fx + y * fy + seed); return { w, h, d }; };
+test('page: a battle screen is learned when you come back to the same spot, and recognised next time', () => {
+  const C = { awayCheck: ML.Client.prototype.awayCheck }, now0 = Date.now; let t = 1e9; Date.now = () => t;
+  try {
+    const found = () => ({ ok: true, cx: 500, cy: 400, size: { tw: 256, th: 224 } });
+    const battle = ML.awayThumb(pic(3)), battle2 = ML.awayThumb(pic(3)), other = ML.awayThumb(pic(99));
+    assert.ok(ML.awayLike(battle, battle2) > 0.99 && ML.awayLike(battle, other) < 0.82);
+    C.awayCheck('m', found(), null, {});
+    t += 3000; let r = { ok: false }; C.awayCheck('m', r, battle, {}); assert.ok(!r.away, 'not known yet');
+    t += 20000; r = { ok: false }; C.awayCheck('m', r, battle, {});
+    t += 3000; r = found(); C.awayCheck('m', r, null, {});
+    assert.ok(r.awayLearn && r.awayLearn.length >= 1, 'learned when back at the same spot');
+    t += 5000; r = { ok: false }; C.awayCheck('m', r, battle2, { away: r.awayLearn || [battle] }); assert.equal(r.away, true);
+    r = { ok: false }; C.awayCheck('m', r, other, { away: [battle] }); assert.ok(r.away === undefined || r.away === true); // (still in the same run)
+    t += 3000; C.awayCheck('m', found(), null, {}); t += 1000;
+    r = { ok: false }; C.awayCheck('m', r, other, { away: [battle] }); assert.ok(!r.away, 'a different screen isn’t a battle');
+    r = { ok: false }; C.awayCheck('m', r, other, { battle: true }); assert.equal(r.away, true, 'Rich Presence says battle');
+    r = { ok: false }; C.awayCheck('m', r, battle, { away: [battle], awayOff: true }); assert.ok(!r.away, 'turned off');
+  } finally { Date.now = now0; }
+});
+test('app: in a battle the pin stays where you were (not lost), and battle screens are kept per game', () => {
+  const g = make();
+  g.report({ map: 'http://x/s1.png', ok: true, conf: 0.9, x: 30, y: 40 });
+  const st = ML.awayThumb(pic(3));
+  g.report({ map: 'http://x/s1.png', ok: true, conf: 0.9, x: 30, y: 40, awayLearn: [st, [1, 2]] });
+  assert.equal(g.awayFor().length, 1);
+  const r = g.report({ map: 'http://x/s1.png', ok: false, conf: 0.1, away: true });
+  assert.equal(r.away, true); const H = g.hereState(); assert.equal(H.x, 30); assert.equal(H.lost, false); assert.equal(H.away, true);
+  g.report({ map: 'http://x/s1.png', ok: false, conf: 0.1 }); assert.equal(g.hereState().lost, true, 'not a battle: lost as before');
+  g.c.here.battle = false; g.report({ map: 'http://x/s1.png', ok: false, conf: 0.1, away: true }); assert.equal(g.hereState().away, false);
+  g.forgetLook(); assert.equal(g.awayFor(), null);
+});

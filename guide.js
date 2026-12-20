@@ -100,7 +100,8 @@ const DEFAULTS = {
   // 📍 You are here. source: OBS source of the game ('' = pick automatically); nativeW/H: the game's screen size (0 = auto);
   // ignoreTop/Bottom: % of the screen that's a status bar (not on the map).
   here: { enabled: false, source: '', every: 3, nativeW: 0, nativeH: 0, minConf: 0.6, marker: 'pin', emoji: '🎮', color: '#ff4f6b', size: 40, label: 'YOU', spotlight: false, trail: true, trailLen: 15,
-    follow: true, screens: 4, searching: true, hideLost: true, hideAfter: 10, sprite: true, ignoreTop: 0, ignoreBottom: 0, area: 'auto', areaL: 0, areaR: 0, areaT: 0, areaB: 0, scanMaps: true, scanAfter: 3 },
+    follow: true, screens: 4, searching: true, hideLost: true, hideAfter: 10, sprite: true, battle: true, ignoreTop: 0, ignoreBottom: 0, area: 'auto', areaL: 0, areaR: 0, areaT: 0, areaB: 0, scanMaps: true, scanAfter: 3 },
+  away: {}, // kept by the app: away[gameId] = stamps of its battle / menu screens (⚔️)
   looks: {}, // kept by the app: looks[gameId] = what your character looks like (🎯 pin on your character)
   herePos: {} // kept by the app: herePos[gameId][mapUrl] = the last spot found (the settings form never overwrites it)
 };
@@ -120,6 +121,7 @@ class Guide {
     if (!a.here || typeof a.here !== 'object') a.here = {}; for (const k in DEFAULTS.here) if (a.here[k] === undefined) a.here[k] = DEFAULTS.here[k]; // filled in place: callers keep a reference
     if (!a.herePos || typeof a.herePos !== 'object' || Array.isArray(a.herePos)) a.herePos = {};
     if (!a.looks || typeof a.looks !== 'object' || Array.isArray(a.looks)) a.looks = {};
+    if (!a.away || typeof a.away !== 'object' || Array.isArray(a.away)) a.away = {};
     return a;
   }
   save() { this.o.save && this.o.save(); }
@@ -302,7 +304,7 @@ class Guide {
     if (next) { delete all[g.id]; all[g.id] = next; const ks = Object.keys(all); if (ks.length > 50) delete all[ks[0]]; } else delete all[g.id];
     this.save();
   }
-  state() { this.restoreShown(); const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; delete settings.looks; delete settings.vgName; delete settings.lastShown; const g = this.game(); return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined, vgName: g && this.c.vgName ? this.c.vgName[g.id] || '' : '' }); } // big per-game lists stay on the server
+  state() { this.restoreShown(); const settings = Object.assign({}, this.c); delete settings.maps; delete settings.herePos; delete settings.looks; delete settings.away; delete settings.vgName; delete settings.lastShown; const g = this.game(); return Object.assign({}, this.s, { here: this.hereState(), settings, maps: undefined, vgName: g && this.c.vgName ? this.c.vgName[g.id] || '' : '' }); } // big per-game lists stay on the server
   emit() { this.s.at = Date.now(); this.o.broadcast('map', this.state()); this.rememberShown(); }
   show(map, opts) {
     opts = opts || {};
@@ -368,7 +370,7 @@ class Guide {
     if (!force && F && F.source === source && Date.now() - F.at < 400) return F.out;
     const img = await obs.screenshot(source, 320, 'png');
     if (!img) throw new Error('OBS sent no picture of “' + source + '”.');
-    const out = { img, source, map: url || '', at: Date.now(), hint: this.s.here && this.s.here.map === url ? this.s.here.hint : null, console: (this.game() || {}).console || '', look: this.lookFor() };
+    const out = { img, source, map: url || '', at: Date.now(), hint: this.s.here && this.s.here.map === url ? this.s.here.hint : null, console: (this.game() || {}).console || '', away: this.awayFor(), battle: /\b(battle|battling|fight(ing)?|combat|vs\.?|boss)\b/i.test(this.presence || ''), look: this.lookFor() };
     this.frameHit = { source, at: Date.now(), out };
     return out;
   }
@@ -376,7 +378,14 @@ class Guide {
   report(r) {
     r = r || {}; const L = this.c.here, url = this.s.map && this.s.map.url;
     if (!url || r.map !== url) return { ok: false, stale: true }; // the map changed while it was looking
-    const H = this.hereState(); let ok = !!r.ok && isFinite(+r.x) && isFinite(+r.y) && +r.conf >= (+L.minConf || 0);
+    if (r.awayLearn) this.learnAway(r.awayLearn);
+    const H0 = this.hereState();
+    if (r.away && !r.ok && this.c.here.battle !== false && H0.x != null && H0.map === url) { // ⚔️ in a battle / a menu: keep your spot
+      if (!H0.away) this.note('⚔️ battle / menu screen — keeping your spot');
+      H0.away = true; H0.lost = false; H0.at = Date.now(); this.fails = 0; delete H0.avatar; this.s.here = H0; this.emitHere();
+      return { ok: false, away: true };
+    }
+    const H = H0; H.away = false; let ok = !!r.ok && isFinite(+r.x) && isFinite(+r.y) && +r.conf >= (+L.minConf || 0);
     // look-alike rooms (Zelda dungeons): the matcher found several equally good spots and wasn't following you from a known
     // spot — don't jump to one of them; with no spot yet, show the guess faded (“?”)
     if (ok && r.ambiguous && !r.near && !r.manual) { if (H.x == null) { r = Object.assign({}, r, { held: true }); H.x = clamp(r.x); H.y = clamp(r.y); H.lost = true; } else r = Object.assign({}, r, { held: true }); ok = false; }
@@ -415,7 +424,22 @@ class Guide {
     const ks = Object.keys(all); if (ks.length > 300) delete all[ks[0]];
     if (Date.now() - (this.lookSavedAt || 0) > 30000) { this.lookSavedAt = Date.now(); this.save(); }
   }
-  forgetLook() { const g = this.game(); if (g && this.c.looks) { delete this.c.looks[g.id]; this.save(); } return { ok: true }; }
+  // ⚔️ battle / menu screens of each game (small stamps), learned by the page: up to 24 per game, newest kept
+  awayFor() { const g = this.game(), A = g && this.c.away && this.c.away[g.id]; return Array.isArray(A) && A.length ? A : null; }
+  learnAway(list) {
+    const g = this.game(); if (!g || !Array.isArray(list)) return;
+    const all = this.c.away = this.c.away || {}, A = all[g.id] = Array.isArray(all[g.id]) ? all[g.id] : [];
+    for (const t of list.slice(0, 4)) {
+      if (!Array.isArray(t) || t.length !== 192 || !t.every(v => isFinite(+v))) continue;
+      const v = t.map(x => Math.round(Math.max(-9, Math.min(9, +x)) * 100) / 100);
+      const dup = A.findIndex(b => { let s = 0; for (let i = 0; i < 192; i++) s += b[i] * v[i]; return s / 192 > 0.95; });
+      if (dup >= 0) A.splice(dup, 1); A.push(v);
+    }
+    while (A.length > 24) A.shift();
+    const ks = Object.keys(all); if (ks.length > 300) delete all[ks[0]];
+    this.save();
+  }
+  forgetLook() { const g = this.game(); if (g && this.c.looks) delete this.c.looks[g.id]; if (g && this.c.away) delete this.c.away[g.id]; this.save(); return { ok: true }; }
   rememberHere(H) { // per game + map, so it starts where you were next time (written to disk at most every 30 s)
     const g = this.game(); if (!g || !H.map) return;
     const all = this.c.herePos[g.id] = this.c.herePos[g.id] || {};

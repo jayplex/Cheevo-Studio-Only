@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.14",
+  "version": "1.35.15",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.15": "\u2694\ufe0f Map: battles and menus no longer lose your spot. The app learns each game's battle (and menu) screens \u2014 after you come back to the same spot \u2014 and when one shows up again, the pin stays where you were (marked \u2694\ufe0f) instead of hunting through other maps or hiding the map. Rich Presence saying you're in a battle counts too. \ud83d\uddc2\ufe0f The Map & guide settings are tidier: every section folds (remembered), a sticky bar has \u201c\ud83d\udd0e Find a setting\u2026\u201d and \u201cJump to a section\u201d, and the rarely-changed tracking options sit under \u201c\u2699\ufe0f Fine-tuning\u201d.",
     "1.35.14": "\ud83c\udfaf Map pin on your character, smarter: it learns what your character looks like in each game (and where the game keeps you on screen), so it picks you out from enemies. Waterfalls and other busy scenery are no longer mistaken for you, ladders and poles are ignored, the plain map is shown instead of its \u201c(Enemies)\u201d copy, the pin glides instead of hopping, and the character search runs off the page's main thread so the overlay doesn't stutter. New in \ud83d\udccd You are here: \u201c\ud83c\udfa8 Forget my look in this game\u201d.",
     "1.35.13": "\ud83d\udccd Map: animated backgrounds no longer throw the search off \u2014 whatever animates or moves between two pictures (waterfalls, flowing water, flickering lights, characters) is left out of the comparison, since the map shows it differently. Mega Man 2's Bubble Man stage went from ~45% to ~73% matches (found instead of lost).",
     "1.35.12": "\ud83d\udccd Fixed: the mouse pointer (or a small emulator icon) in the game capture made the map think the game picture was wider than it is, so it searched at the wrong size and couldn't find you.",

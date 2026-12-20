@@ -286,6 +286,23 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
 /* 🗺️ Map & guide */
 .mgui-sec { border-top: 1px solid rgba(255,255,255,.08); margin-top: 14px; padding-top: 6px; }
 .mgui-sec h3 { margin: 6px 0; }
+/* 🗂️ map settings: folding sections, the jump bar, the setting search */
+.mgui-sec h3 { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; border-radius: 6px; padding: 4px 6px; margin: 2px -6px; }
+.mgui-sec h3:hover, .mgui-sec h3:focus-visible { background: rgba(255,255,255,.06); outline: none; }
+.mgui-sec h3::before { content: '▾'; font-size: .8em; opacity: .6; width: 1em; transition: transform .15s; }
+.mgui-sec.closed h3::before { transform: rotate(-90deg); }
+.mgui-sec.closed > :not(h3) { display: none !important; }
+.mgui-sec.mgui-found.closed > :not(h3) { display: revert !important; }
+.mgui-sec.mgui-found.closed h3::before { transform: none; }
+.mgui-sec.mgui-miss, .mgui-sec .mgui-miss { display: none !important; }
+.mgui-sub { margin: 14px 0 4px; font-size: .85em; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.mgui-bar { position: sticky; top: 0; z-index: 5; background: var(--card, #161925); padding: 8px 0 6px; margin: 6px 0 4px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.mgui-bar .row { gap: 6px; } .mgui-find { flex: 1; min-width: 0; }
+.mgui-jump { width: 100%; margin-top: 6px; }
+.mgui-more { margin: 10px 0; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; padding: 6px 10px; }
+.mgui-more > summary { cursor: pointer; color: var(--dim); font-size: .9em; }
+.mgui-more[open] > summary { margin-bottom: 6px; }
+.mgui-pinbar label.check { white-space: nowrap; } .mgui-pinbar label.check input { width: auto; }
 .mgui-map { margin: 8px 0; }
 .mgui-wrap { position: relative; display: inline-block; max-width: 100%; }
 .mgui-wrap img { display: block; max-width: 100%; max-height: 420px; image-rendering: pixelated; cursor: crosshair; border-radius: 6px; }

@@ -71,9 +71,10 @@
     hc.appendChild(F([{ p: 'enabled', l: '📍 Show where I am on the map', t: 'checkbox' }], HC));
     const NAT = [['0x0', 'Auto (tries NES, SNES, Game Boy, GBA, Genesis … sizes)'], ['256x240', 'NES — 256×240'], ['256x224', 'SNES / PC Engine — 256×224'], ['160x144', 'Game Boy / Color, Game Gear — 160×144'], ['240x160', 'Game Boy Advance — 240×160'], ['320x224', 'Genesis / Mega Drive — 320×224'], ['256x192', 'Master System / MSX — 256×192'], ['custom', 'Other — type the width / height below']];
     const natNow = `${+HC.nativeW || 0}x${+HC.nativeH || 0}`, natSel = NAT.some(n => n[0] === natNow) ? natNow : 'custom';
+    { const h = document.createElement('h4'); h.className = 'mgui-sub'; h.textContent = '🔎 Finding you'; hc.appendChild(h); }
     hc.insertAdjacentHTML('beforeend', `<div class="grid2"><label>OBS source with the game<select id="mg-hsrc"><option value="">🔎 Pick automatically (first game / video capture)</option>${HC.source ? `<option value="${esc(HC.source)}" selected>${esc(HC.source)}</option>` : ''}</select><span class="hint mgui-hsrc"></span></label>
       <label>The game’s screen size<select id="mg-hnat">${NAT.map(n => `<option value="${n[0]}" ${n[0] === natSel ? 'selected' : ''}>${esc(n[1])}</option>`).join('')}</select></label></div>`);
-    hc.appendChild(F([{ p: 'nativeW', l: 'Screen width in game pixels (0 = auto)', t: 'number', min: 0, max: 2048, re: true }, { p: 'nativeH', l: 'Screen height (0 = same shape as the capture)', t: 'number', min: 0, max: 2048, re: true },
+    const HF = [{ p: 'nativeW', l: 'Screen width in game pixels (0 = auto)', t: 'number', min: 0, max: 2048, re: true }, { p: 'nativeH', l: 'Screen height (0 = same shape as the capture)', t: 'number', min: 0, max: 2048, re: true },
       { p: 'every', l: 'Look every (seconds)', t: 'number', min: 1, max: 60 }, { p: 'minConf', l: 'How sure before moving the marker (0.3 – 0.95)', t: 'number', min: 0.3, max: 0.95, step: 0.05 },
       { p: 'scanMaps', l: '🔁 Not found on this map? Check all of this game’s maps and switch to the one I’m on', t: 'checkbox' },
       { p: 'area', l: 'Where the game is in the capture', t: 'select', re: true, o: [['auto', '🔎 Find it (skips a bezel / border / side art — needs a few seconds of play)'], ['full', 'The whole capture (black bars trimmed)'], ['custom', '✂️ I’ll set the edges']] },
@@ -86,8 +87,16 @@
       { p: 'follow', l: 'Keep me in view (the map pans along)', t: 'checkbox' }, { p: 'screens', l: 'How much to show around me (game screens wide)', t: 'number', min: 1.5, max: 20, step: 0.5 },
       { p: 'searching', l: 'Show “📍 searching…” while I’m not found', t: 'checkbox' },
       { p: 'hideLost', l: 'Hide the map while it can’t find me (it keeps looking and comes back when it does)', t: 'checkbox' }, { p: 'hideAfter', l: 'Hide after (seconds)', t: 'number', min: 3, max: 120 },
-      { p: 'sprite', l: 'Put the pin on my character (not just the middle of the screen)', t: 'checkbox' }], HC));
-    hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><button class="sm" id="mg-hme" title="Opens the map big — click the room you're in">📍 I'm here — click my spot</button><button class="sm primary" id="mg-htest">📸 Test now</button><button class="sm" id="mg-hforget">🗑 Forget my spot on this map</button><button class="sm" id="mg-hlook" title="The pin learns what your character looks like in each game. Forget it if it keeps following the wrong thing.">🎨 Forget my look in this game</button><span class="hint">Tip: a status bar (hearts, energy) that isn’t part of the map? Set its size above so it’s left out.</span></div>
+      { p: 'sprite', l: 'Put the pin on my character (not just the middle of the screen)', t: 'checkbox' }, { p: 'battle', l: '⚔️ Battles & menus: keep my spot (learns this game’s battle screens)', t: 'checkbox' }];
+    const cut = k => HF.findIndex(f => f.p === k), sub = t => { const h = document.createElement('h4'); h.className = 'mgui-sub'; h.textContent = t; hc.appendChild(h); };
+    const TUNE = ['nativeW', 'nativeH', 'minConf', 'area', 'areaL', 'areaR', 'areaT', 'areaB', 'ignoreTop', 'ignoreBottom'];
+    hc.appendChild(F(HF.slice(0, cut('marker')).filter(f => !TUNE.includes(f.p)), HC));
+    const tune = document.createElement('details'); tune.className = 'mgui-more'; tune.open = localStorage.getItem('cheevo.mapTune') === '1';
+    tune.innerHTML = '<summary>⚙️ Fine-tuning — screen size, how sure, where the game is in the capture, status bars</summary>'; tune.ontoggle = () => { try { localStorage.setItem('cheevo.mapTune', tune.open ? '1' : '0'); } catch (e) { /* */ } };
+    tune.appendChild(F(HF.filter(f => TUNE.includes(f.p)), HC)); hc.appendChild(tune);
+    sub('🎨 The marker & view'); hc.appendChild(F(HF.slice(cut('marker'), cut('sprite')), HC));
+    sub('🧠 Smarts'); hc.appendChild(F(HF.slice(cut('sprite')), HC));
+    hc.insertAdjacentHTML('beforeend', `<div class="row wrap"><button class="sm" id="mg-hme" title="Opens the map big — click the room you're in">📍 I'm here — click my spot</button><button class="sm primary" id="mg-htest">📸 Test now</button><button class="sm" id="mg-hforget">🗑 Forget my spot on this map</button><button class="sm" id="mg-hlook" title="The pin learns what your character looks like in each game. Forget it if it keeps following the wrong thing.">🎨 Forget my look & battle screens in this game</button><span class="hint">Tip: a status bar (hearts, energy) that isn’t part of the map? Set its size above so it’s left out.</span></div>
       <div class="mgui-htest hint"></div>`);
     $('#mg-hnat', hc).onchange = e => { if (e.target.value === 'custom') return; const [w, h] = e.target.value.split('x').map(Number); HC.nativeW = w; HC.nativeH = h; save(); form(box, U, onEdit); };
     $('#mg-hsrc', hc).onchange = e => { HC.source = e.target.value; save(); };
@@ -120,7 +129,7 @@
       $('#mg-mforget', hc).onclick = () => mapi('follow-forget');
     }
     $('#mg-hforget', hc).onclick = () => run(() => api('here-forget'), 'Forgot your spot on this map');
-    $('#mg-hlook', hc).onclick = () => run(() => api('look-forget'), 'Forgot what your character looks like in this game');
+    $('#mg-hlook', hc).onclick = () => run(() => api('look-forget'), 'Forgot your look and battle screens in this game');
     // 📍 I'm here: opens the map big in a window of its own, so the spot is one click away (no scrolling back up)
     const pickSpot = () => {
       if (!S || !S.map) return U.toast('Show a map first.');
@@ -216,6 +225,43 @@
     const cc = card('🔌 Map sources & Stream Deck', '');
     cc.appendChild(F([{ p: 'own', l: 'Search my own maps', t: 'checkbox' }, { p: 'vgmaps', l: 'Search VGMaps.com', t: 'checkbox' }], M.sources));
     cc.insertAdjacentHTML('beforeend', `<p class="hint">Stream Deck / hotkeys (open the address, e.g. with a “Website” or “API request” button): <code>${esc(location.origin)}/api/map/next</code> · <code>/prev</code> · <code>/show</code> · <code>/hide</code> · <code>/step-next</code> · <code>/step-back</code> · <code>/here-toggle</code> (📍 you are here on / off)</p>`);
+
+    // ---------------------------------------------------------------- 🗂️ tidy: sections fold, a bar to jump between them, a setting search
+    tidy();
+    function tidy() {
+      const KEY = 'cheevo.mapSecs', secs = $$('.mgui-sec', box);
+      let open; try { open = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { open = null; }
+      if (!Array.isArray(open)) open = ['🎮 On screen now', '📍 You are here'];
+      const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(secs.filter(c => !c.classList.contains('closed')).map(c => c.dataset.t))); } catch (e) { /* private mode */ } };
+      const bar = document.createElement('div'); bar.className = 'mgui-bar';
+      bar.innerHTML = `<div class="row"><input type="search" class="mgui-find" placeholder="🔎 Find a setting… (e.g. pin, battle, zoom)"><button class="sm" data-x="open" title="Open every section">⊞</button><button class="sm" data-x="close" title="Fold every section">⊟</button></div><select class="mgui-jump"><option value="">↪ Jump to a section…</option></select>`;
+      const jump = $('.mgui-jump', bar);
+      for (const c of secs) {
+        const h = $('h3', c), t = h.textContent.trim(); c.dataset.t = t;
+        c.classList.toggle('closed', !open.includes(t)); h.tabIndex = 0; h.title = 'Click to open / fold';
+        const flip = () => { c.classList.toggle('closed'); keep(); };
+        h.onclick = flip; h.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
+        const op = document.createElement('option'); op.value = String(secs.indexOf(c)); op.textContent = t.replace(/ — .*/, ''); jump.appendChild(op);
+      }
+      jump.onchange = () => { const c = secs[+jump.value]; jump.value = ''; if (!c) return; c.classList.remove('closed'); keep(); const y = c.getBoundingClientRect().top + scrollY - bar.offsetHeight - stickTop() - 6; scrollTo({ top: y, behavior: 'smooth' }); };
+      const stickTop = () => { const h = document.querySelector('header'); return h ? h.offsetHeight : 0; };
+      bar.style.top = stickTop() + 'px'; addEventListener('resize', () => { if (bar.isConnected) bar.style.top = stickTop() + 'px'; });
+      $('[data-x=open]', bar).onclick = () => { secs.forEach(c => c.classList.remove('closed')); keep(); };
+      $('[data-x=close]', bar).onclick = () => { secs.forEach(c => c.classList.add('closed')); keep(); };
+      const find = $('.mgui-find', bar);
+      find.oninput = () => {
+        const q = find.value.trim().toLowerCase();
+        for (const c of secs) {
+          const fields = $$('.grid2 > *, .mgui-sub, .row, p.hint, details', c).filter(e => e.parentNode === c || e.parentNode.classList.contains('grid2'));
+          if (!q) { c.classList.remove('mgui-miss', 'mgui-found'); fields.forEach(e => e.classList.remove('mgui-miss')); continue; }
+          const title = c.dataset.t.toLowerCase().includes(q), any = c.textContent.toLowerCase().includes(q);
+          c.classList.toggle('mgui-miss', !any); c.classList.toggle('mgui-found', any);
+          if (any) $$('details', c).forEach(d => { if (d.textContent.toLowerCase().includes(q)) d.open = true; });
+          for (const e of fields) e.classList.toggle('mgui-miss', !title && !e.textContent.toLowerCase().includes(q) && !$$('input,select,textarea', e).some(x => String(x.placeholder || '').toLowerCase().includes(q)));
+        }
+      };
+      const st = $('.mgui-status', box); st.after(bar);
+    }
 
     // ---------------------------------------------------------------- live state
     async function refresh() {

@@ -48,6 +48,7 @@
   .mg-me .pn b{font:800 calc(var(--ms)*.5)/1 Rubik,'Segoe UI',sans-serif;color:#fff;background:var(--mc);border:2px solid #fff;border-radius:99px;padding:.18em .55em;margin-bottom:2px;white-space:nowrap;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 18px var(--mc);letter-spacing:.04em;text-shadow:0 1px 2px rgba(0,0,0,.5)}
   .mg-me .pn svg{width:calc(var(--ms)*1.25);height:calc(var(--ms)*1.6);filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 10px var(--mc)) drop-shadow(0 4px 4px rgba(0,0,0,.6));overflow:visible}
   .mg-me .gr{width:calc(var(--ms)*1.6);height:calc(var(--ms)*.7);border-radius:50%;border:3px solid var(--mc);box-shadow:0 0 0 2px rgba(0,0,0,.5),0 0 14px var(--mc);animation:mg-ground 1.4s ease-out infinite}
+  .mg-me.away .pn b::after{content:' ⚔️'}.mg-me.away .pn,.mg-me.away .gr,.mg-me.away i::after{animation:none}
   .mg-me.pin.lost{opacity:.65}.mg-me.pin.lost .pn{animation:none}.mg-me.pin.lost .gr{animation:none;opacity:.5}.mg-me.pin.lost .pn b::after{content:' ?'}
   @keyframes mg-bob{0%,100%{margin-top:0}50%{margin-top:calc(var(--ms)*-.35)}}
   @keyframes mg-ground{0%{transform:translate(-50%,-50%) scale(.6);opacity:1}100%{transform:translate(-50%,-50%) scale(1.8);opacity:0}}
@@ -145,7 +146,7 @@
     if (!spot && el.parentNode) { spot = document.createElement('div'); spot.className = 'mg-spot'; el.parentNode.insertBefore(spot, el); }
     if (!me) { el.innerHTML = ''; el.dataset.k = ''; tr.innerHTML = ''; trailKey = ''; if (spot) spot.style.background = 'none'; return; }
     const kind = ['pin', 'dot', 'ring', 'avatar', 'emoji', 'box'].includes(L.marker) ? (L.marker === 'avatar' && !me.avatar ? 'pin' : L.marker) : 'pin';
-    el.className = 'mg-me ' + kind + (me.lost ? ' lost' : ''); el.style.setProperty('--mc', L.color || '#ff4f6b'); el.style.setProperty('--ms', Math.max(10, Math.min(90, +L.size || 40)) + 'px');
+    el.className = 'mg-me ' + kind + (me.lost ? ' lost' : '') + (me.away ? ' away' : ''); el.style.setProperty('--mc', L.color || '#ff4f6b'); el.style.setProperty('--ms', Math.max(10, Math.min(90, +L.size || 40)) + 'px');
     const label = String(L.label == null ? 'YOU' : L.label).replace(/\{name\}/g, ((S && S.objective && S.objective.user) || '')).slice(0, 24);
     const k = kind + '|' + (kind === 'avatar' ? me.avatar : kind === 'emoji' ? L.emoji : kind === 'pin' ? label : '');
     const PIN = '<svg viewBox="0 0 24 32"><path d="M12 1C6 1 1.5 5.6 1.5 11.4 1.5 19.3 12 31 12 31s10.5-11.7 10.5-19.6C22.5 5.6 18 1 12 1z" fill="var(--mc)" stroke="#fff" stroke-width="2"/><circle cx="12" cy="11.5" r="4.2" fill="#fff"/></svg>';
@@ -188,9 +189,9 @@
         finder.warmFor = S.map.gameId;
         fetch('/api/map/maps', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(x => x.json()).then(j => finder.prewarm(j.maps || [])).catch(() => {});
       }
-      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint, sprite: L.sprite, look: f.look, fast: f.fast, tiebreak: f.tiebreak });
+      const r = await finder.find(f.img, { console: f.console, nativeW: L.nativeW, nativeH: L.nativeH, ignoreTop: (+L.ignoreTop || 0) / 100, ignoreBottom: (+L.ignoreBottom || 0) / 100, minConf: L.minConf, area: L.area || 'auto', areaL: L.areaL, areaR: L.areaR, areaT: L.areaT, areaB: L.areaB, last: (H && H.map === f.map && H.hint) || f.hint, sprite: L.sprite, look: f.look, away: f.away, battle: f.battle, awayOff: L.battle === false, fast: f.fast, tiebreak: f.tiebreak });
       await fetch('/api/map/here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ map: f.map }, r)) });
-      if (r.ok) finder.found(); else { finder.hurry(); await finder.tryOtherMaps(f, lo, S.map.src, L); } // lost: look a bit more often until found
+      if (r.ok) finder.found(); else if (!r.away) { finder.hurry(); await finder.tryOtherMaps(f, lo, S.map.src, L); } // (⚔️ in a battle / a menu: you're still where you were) // lost: look a bit more often until found
     } catch (e) { console.warn('📍 ' + e.message); } finally { busy = false; }
   }
   // No map on screen yet (a new game, Rich Presence names no place): check the picture against all the game's maps.
