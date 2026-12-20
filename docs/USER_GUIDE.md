@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.6. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.7. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -313,6 +313,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.7** — 📍 The map overlay hides itself when it can’t find you on any map for 10 seconds — it keeps looking and slides back in as soon as it finds you (Map & guide → 📍 You are here → “Hide the map while it can’t find me”, seconds adjustable; the pop-out window stays up).
 - **1.35.6** — 📍 Map finds you faster when you change area: every map of the game is prepared in the background, the all-maps check runs at the screen size your maps already matched at (about 5× quicker), and while lost it looks every ~1 s for a bit.
 - **1.35.5** — 📍 Map: lost after leaving a room or town? It now checks the maps you were just on and the world map first, in full detail, so it switches back in a second or two instead of searching every map (a big overworld was often missed).
 - **1.35.4** — 📍 Map pin: a spot that's clearly the only match on the map now counts even when map labels or colour filters keep its score just under the bar (e.g. Lufia's overworld, where the town name is printed on the map).

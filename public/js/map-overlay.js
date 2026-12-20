@@ -58,10 +58,11 @@
   const THEMES = { dark: ['rgba(14,14,28,.92)', '#fff'], light: ['rgba(250,250,255,.95)', '#111'], retro: ['#10102a', '#c8ffd0'], glass: ['rgba(20,24,40,.55)', '#fff'] };
   const root = document.createElement('div'); (document.getElementById('root') || document.body).appendChild(root);
   let S = null, lastMap = '', img = null, panRaf = 0, panT0 = 0, nat = { w: 0, h: 0 };
+  let lostSince = 0, lostHid = false; // hidden because you can't be found (see lostCheck)
 
   function frame(st) {
     const o = st.settings || {}, th = THEMES[o.theme] || THEMES.dark;
-    root.className = `mg p-${o.position || 'right'} a-${o.anim || 'slide'}${st.visible ? '' : ' hide'}`;
+    root.className = `mg p-${o.position || 'right'} a-${o.anim || 'slide'}${st.visible && !lostHid ? '' : ' hide'}`;
     root.style.cssText = `--w:${o.position === 'full' ? 'auto' : (+o.width || 42) + 'vw'};--h:${(+o.height || 70) * (o.guideCard !== false && st.guide || st.steps ? .62 : 1)}vh;--bg:${th[0]};--fg:${th[1]};--bd:${o.border || '#8a6bff'};--r:${+o.radius >= 0 ? +o.radius : 16}px`;
   }
   function render(st) {
@@ -209,5 +210,16 @@
     es.addEventListener('map', e => { try { render(JSON.parse(e.data)); } catch (er) { console.error(er); } });
     es.addEventListener('map-here', e => { try { H = JSON.parse(e.data); seeking(); place(); } catch (er) { console.error(er); } });
   }
-  window.cheevoMap = { state: () => S, here: () => H, look };
+  // Can't find you on any map for a while: slide the map away (it keeps looking) and bring it back once you're found.
+  const POPOUT = /[?&]popout=1/.test(location.search);
+  function lostCheck() {
+    const L = (S && S.settings && S.settings.here) || {};
+    const on = L.enabled && L.hideLost !== false && !POPOUT && S && S.visible;
+    const found = !!(S && S.map && H && H.map === S.map.url && !H.lost && H.x != null && Date.now() - (H.at || 0) < 30000);
+    if (!on || found) lostSince = 0; else if (!lostSince) lostSince = Date.now();
+    const hide = !!(on && lostSince && Date.now() - lostSince > Math.max(3, +L.hideAfter || 10) * 1000);
+    if (hide !== lostHid) { lostHid = hide; root.classList.toggle('hide', hide || !(S && S.visible)); }
+  }
+  setInterval(lostCheck, 500);
+  window.cheevoMap = { state: () => S, here: () => H, look, lostHidden: () => lostHid };
 })();

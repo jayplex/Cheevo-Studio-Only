@@ -100,7 +100,7 @@ const DEFAULTS = {
   // 📍 You are here. source: OBS source of the game ('' = pick automatically); nativeW/H: the game's screen size (0 = auto);
   // ignoreTop/Bottom: % of the screen that's a status bar (not on the map).
   here: { enabled: false, source: '', every: 3, nativeW: 0, nativeH: 0, minConf: 0.6, marker: 'pin', emoji: '🎮', color: '#ff4f6b', size: 40, label: 'YOU', spotlight: false, trail: true, trailLen: 15,
-    follow: true, screens: 4, searching: true, ignoreTop: 0, ignoreBottom: 0, area: 'auto', areaL: 0, areaR: 0, areaT: 0, areaB: 0, scanMaps: true, scanAfter: 3 },
+    follow: true, screens: 4, searching: true, hideLost: true, hideAfter: 10, ignoreTop: 0, ignoreBottom: 0, area: 'auto', areaL: 0, areaR: 0, areaT: 0, areaB: 0, scanMaps: true, scanAfter: 3 },
   herePos: {} // kept by the app: herePos[gameId][mapUrl] = the last spot found (the settings form never overwrites it)
 };
 
