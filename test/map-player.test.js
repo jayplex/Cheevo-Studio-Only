@@ -34,3 +34,17 @@ test('VGMaps printing over the middle (you under “START”) is not a character
 test('nothing on screen but the map: no spot', () => {
   assert.equal(ML.spotRGBA(piece(X, Y, W, H), mapAround(), MG), null);
 });
+
+test('animated parts (a waterfall) are left out of the search, so the match stays confident', () => {
+  const rgbGray = img => { const d = new Float32Array(img.w * img.h); for (let i = 0; i < d.length; i++) d[i] = (img.d[i * 3] * 77 + img.d[i * 3 + 1] * 150 + img.d[i * 3 + 2] * 29) / 256; return { w: img.w, h: img.h, d }; };
+  const M = new ML.MapIndex(rgbGray(map), 1);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // the screen at 400,300 with its left 60% replaced by fresh “waterfall” noise in every picture
+  const shot = () => { const g = rgbGray(OBSMock.shot(map, { x: 400, y: 300, width: 256 })); for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w * 0.6; x++) g.d[y * g.w + x] = rnd() * 255; return g; };
+  const plain = ML.locate(M, shot(), { console: 'SNES/Super Famicom' });
+  const m = {}; ML.animMask(m, shot()); const mk = ML.animMask(m, shot());
+  assert.ok(mk, 'the animating part was found');
+  const masked = ML.locate(M, shot(), { console: 'SNES/Super Famicom', mask: mk });
+  assert.ok(masked.conf > plain.conf + 0.15, `${plain.conf} → ${masked.conf}`);
+  assert.ok(masked.ok && Math.abs(masked.cx - 528) <= 6, JSON.stringify({ cx: masked.cx, cy: masked.cy }));
+});

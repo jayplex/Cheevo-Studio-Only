@@ -67,11 +67,17 @@
     return { img: t || l || b < h || r < w ? crop(img, l, t, r - l, b - t) : img, box: { x: l, y: t, w: r - l, h: b - t } };
   }
   // A template: zero-mean pixels and their spread, ready for normalized cross-correlation.
-  function prep(img) {
-    const n = img.w * img.h, z = new Float32Array(n); let m = 0, ss = 0;
-    for (let i = 0; i < n; i++) m += img.d[i]; m /= n;
-    for (let i = 0; i < n; i++) { const v = img.d[i] - m; z[i] = v; ss += v * v; }
-    return { w: img.w, h: img.h, n, z, norm: Math.sqrt(ss), flat: ss / n < 9 }; // under ~3 gray levels of contrast: nothing to match
+  // mk (optional, same size): >127 = a pixel that animates or moves in the game (a waterfall, flowing water, sprites) — it
+  // isn't drawn that way on the map, so it's left out of the comparison (q = the share that's kept).
+  function prep(img, mk) {
+    const n = img.w * img.h, z = new Float32Array(n); let m = 0, ss = 0, k = 0;
+    const use = mk && mk.w === img.w && mk.h === img.h ? mk.d : null;
+    for (let i = 0; i < n; i++) if (!use || use[i] < 128) { m += img.d[i]; k++; }
+    const masked = use && k >= n * 0.15 && k < n * 0.98; // mostly animating (or almost nothing): compare everything as usual
+    if (!masked) { k = n; m = 0; for (let i = 0; i < n; i++) m += img.d[i]; }
+    m /= k;
+    for (let i = 0; i < n; i++) { if (masked && use[i] >= 128) { z[i] = 0; continue; } const v = img.d[i] - m; z[i] = v; ss += v * v; }
+    return { w: img.w, h: img.h, n, z, norm: Math.sqrt(ss), q: masked ? k / n : 1, flat: ss / k < 9 }; // under ~3 gray levels of contrast: nothing to match
   }
   function integrals(L) {
     const W = L.w + 1, S = new Float64Array(W * (L.h + 1)), S2 = new Float64Array(W * (L.h + 1));
@@ -86,8 +92,8 @@
       const W = lw + 1, a = y * W + x, b = (y + T.h) * W + x;
       s = L.S[b + T.w] - L.S[b] - L.S[a + T.w] + L.S[a]; s2 = L.S2[b + T.w] - L.S2[b] - L.S2[a + T.w] + L.S2[a];
     } else for (let j = 0; j < T.h; j++) { const r = (y + j) * lw + x, t = j * T.w; for (let i = 0; i < T.w; i++) { const v = d[r + i]; num += z[t + i] * v; s += v; s2 += v * v; } }
-    const v = s2 - s * s / T.n;
-    return v < T.n * 9 || !T.norm ? 0 : num / (T.norm * Math.sqrt(v));
+    const v = (s2 - s * s / T.n) * (T.q || 1); // (only the kept share of the map window counts)
+    return v < T.n * (T.q || 1) * 9 || !T.norm ? 0 : Math.min(1, num / (T.norm * Math.sqrt(v)));
   }
   // Scan a region of a level; the best k spots that aren't on top of each other.
   function scan(L, T, reg, k) {
@@ -288,11 +294,13 @@
 
   function locate(map, frame, o) {
     o = o || {}; const t0 = Date.now(), minConf = o.minConf != null ? +o.minConf : 0.6, b = map.scale;
-    let G = null; const fw0 = frame.w, fh0 = frame.h;
-    if (o.box) { G = o.box; frame = crop(frame, G.x, G.y, G.w, G.h); } // only the game picture (no bezel / border)
+    let G = null; const fw0 = frame.w, fh0 = frame.h; let MK = o.mask && o.mask.w === frame.w && o.mask.h === frame.h ? o.mask : null;
+    if (o.box) { G = o.box; frame = crop(frame, G.x, G.y, G.w, G.h); if (MK) MK = crop(MK, G.x, G.y, G.w, G.h); } // only the game picture (no bezel / border)
     const tr = o.trim === false ? { img: frame } : trim(frame), F = tr.img;
+    if (MK && tr.box && (tr.box.w !== MK.w || tr.box.h !== MK.h)) MK = crop(MK, tr.box.x, tr.box.y, tr.box.w, tr.box.h);
     const top = Math.max(0, Math.min(0.45, +o.ignoreTop || 0)), bot = Math.max(0, Math.min(0.45, +o.ignoreBottom || 0));
     const P = crop(F, 0, F.h * top, F.w, F.h * (1 - top - bot)); // the play area (without the status bar)
+    const PM = MK ? crop(MK, 0, MK.h * top, MK.w, MK.h * (1 - top - bot)) : null, tmpl = (w, h) => prep(resize(P, w, h), PM ? resize(PM, w, h) : null);
     const list = sizes(o, F.w, F.h);
     let best = null, tried = 0, flat = false;
     const one = (tw, th, near) => {
@@ -300,7 +308,7 @@
       const bw = tw * b, bh = th * (1 - top - bot) * b; // the play area on the base level
       if (bw < 8 || bh < 6 || bw > map.base.w || bh > map.base.h) return null;
       const fc = pow2(Math.min(bw / 12, bh / 8)); let fmin = 1; while (fmin < fc && bw / fmin > P.w * 1.01) fmin *= 2; // finest level: the frame isn't blown up
-      const Lc = map.level(fc, true), Tc = prep(resize(P, bw / Lc.fx, bh / Lc.fy));
+      const Lc = map.level(fc, true), Tc = tmpl(bw / Lc.fx, bh / Lc.fy);
       if (Tc.flat) { flat = true; return null; }
       let reg = null;
       if (near) { const cx = near.cx * b / Lc.fx, cy = near.cy * b / Lc.fy, rx = Tc.w * 1.6, ry = Tc.h * 1.6; reg = { x0: Math.floor(cx - Tc.w / 2 - rx), x1: Math.ceil(cx - Tc.w / 2 + rx), y0: Math.floor(cy - Tc.h / 2 - ry), y1: Math.ceil(cy - Tc.h / 2 + ry) }; }
@@ -308,7 +316,7 @@
       const res = peaks.map(p => { // down the pyramid, ±2 px at each level around where the coarser level pointed
         let L = Lc, x = p.x, y = p.y, s = p.s;
         for (let f = fc / 2; f >= fmin; f /= 2) {
-          const N = map.level(f), T = prep(resize(P, bw / N.fx, bh / N.fy)), gx = Math.round(x * L.fx / N.fx), gy = Math.round(y * L.fy / N.fy);
+          const N = map.level(f), T = tmpl(bw / N.fx, bh / N.fy), gx = Math.round(x * L.fx / N.fx), gy = Math.round(y * L.fy / N.fy);
           const r = f === fc / 2 ? 3 : 2, q = scan(N, T, { x0: gx - r, x1: gx + r, y0: gy - r, y1: gy + r }, 1)[0];
           if (!q) { s = 0; break; }
           L = N; x = q.x; y = q.y; s = q.s;
@@ -382,8 +390,33 @@
     return r;
   }
   // The game area, then locate() in it. m: the motion state for this page.
+  // What animates or moves between this picture and the last one, after allowing for the camera scrolling: a waterfall,
+  // flowing water, flickering torches, characters. Those parts aren't on the map the way the game shows them, so the
+  // search leaves them out. → { w, h, d } (frame size; 255 = animating) | null (no earlier picture / can't tell)
+  function animMask(m, F) {
+    const prev = m.aprev; m.aprev = F;
+    if (!prev || prev.w !== F.w || prev.h !== F.h) return null;
+    const sw = 80, sh = Math.max(8, Math.round(F.h * sw / F.w)), A = resize(prev, sw, sh), B = resize(F, sw, sh), S = F.w / sw;
+    let best = { s: -1, dx: 0, dy: 0 };
+    const rx = Math.round(sw * 0.4), ry = Math.round(sh * 0.4);
+    for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) {
+      let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (let y = Math.max(0, dy); y < Math.min(sh, sh + dy); y += 2) for (let x = Math.max(0, dx); x < Math.min(sw, sw + dx); x += 2) { const b = B.d[y * sw + x], a = A.d[(y - dy) * sw + x - dx]; n++; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b; }
+      if (n < sw * sh * 0.12) continue;
+      const va = saa - sa * sa / n, vb = sbb - sb * sb / n; if (va < n * 9 || vb < n * 9) continue;
+      const v = (sab - sa * sb / n) / Math.sqrt(va * vb); if (v > best.s + 1e-6 || (Math.abs(v - best.s) < 1e-6 && Math.abs(dx) + Math.abs(dy) < Math.abs(best.dx) + Math.abs(best.dy))) best = { s: v, dx, dy };
+    }
+    if (best.s < 0.45) return null; // a different scene (a room change, a menu): nothing to compare
+    const DX = Math.round(best.dx * S), DY = Math.round(best.dy * S), W = F.w, H = F.h, raw = new Uint8Array(W * H); let k = 0, tot = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const px = x - DX, py = y - DY; if (px < 0 || py < 0 || px >= W || py >= H) continue; tot++; if (Math.abs(F.d[y * W + x] - prev.d[py * W + px]) > 28) { raw[y * W + x] = 1; k++; } }
+    if (!tot || k > tot * 0.7 || k < tot * 0.02) return null; // nearly everything changed (a flash) or nearly nothing
+    const d = new Float32Array(W * H); // grown by 2 px: edges of animated parts count too
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!raw[y * W + x]) continue; for (let j = Math.max(0, y - 2); j <= Math.min(H - 1, y + 2); j++) for (let i = Math.max(0, x - 2); i <= Math.min(W - 1, x + 2); i++) d[j * W + i] = 255; }
+    return { w: W, h: H, d };
+  }
   function locateGame(map, frame, o, m) {
     o = o || {}; if (m) motionUpdate(m, frame);
+    if (m && o.anim !== false) { const mk = animMask(m, frame); if (mk) o = Object.assign({}, o, { mask: mk }); else if (o.mask) o = Object.assign({}, o, { mask: null }); }
     const manual = +o.ignoreTop || +o.ignoreBottom, hudKey = o.mapKey || '';
     const keptA = m && m.asp && m.asp.key === hudKey ? m.asp.a : 0;
     let A = gameArea(frame, keptA ? Object.assign({}, o, { aspect: keptA }) : o, m);
@@ -696,5 +729,5 @@
     return c.toDataURL('image/jpeg', 0.8);
   };
 
-  return { spotRGBA, gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
+  return { animMask, spotRGBA, gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
 });
