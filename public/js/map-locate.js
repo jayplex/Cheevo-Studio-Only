@@ -104,58 +104,108 @@
     return out;
   }
 
-  // ---------------------------------------------------------------- where on the screen the player is
-  // The map is the level without characters, so what's on the screen but not on the map are the sprites: the player,
-  // people, enemies. Compare the matched part of the map with the picture on a small grid, group the cells that differ,
-  // and pick the player's group (near where the player was last time; otherwise the one nearest the middle of the screen,
-  // where most games keep the player). → { px, py } in real map pixels | null (nothing sprite-like found)
-  function playerSpot(map, P, best, o) {
-    const b = map.scale, pw = best.pw, ph = best.ph, c = Math.max(2, Math.min(pw, ph) / 40), GW = Math.round(pw / c), GH = Math.round(ph / c);
-    if (GW < 8 || GH < 6) return null;
-    const x0 = (best.cx - pw / 2) * b, y0 = (best.cy - ph / 2) * b;
-    if (x0 < 0 || y0 < 0 || x0 + pw * b > map.base.w + 1 || y0 + ph * b > map.base.h + 1) return null; // screen hangs off the map
-    const M = resize(crop(map.base, x0, y0, pw * b, ph * b), GW, GH).d, F = resize(P, GW, GH).d, n = GW * GH;
-    // the picture's colours/brightness differ from the map's (filters, palettes): fit frame ≈ a·map + k first
-    let sm = 0, sf = 0, smm = 0, smf = 0; for (let i = 0; i < n; i++) { sm += M[i]; sf += F[i]; smm += M[i] * M[i]; smf += M[i] * F[i]; }
-    const vm = smm - sm * sm / n, a = vm > 1e-6 ? (smf - sm * sf / n) / vm : 1, k = (sf - a * sm) / n;
-    const r = new Float32Array(n); for (let i = 0; i < n; i++) r[i] = Math.abs(F[i] - (a * M[i] + k));
-    const sorted = Array.from(r).sort((p, q) => p - q), med = sorted[n >> 1], thr = Math.max(14, med * 4, sorted[Math.floor(n * 0.97)] * 0.5);
-    const on = new Uint8Array(n); for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) if (r[y * GW + x] > thr) on[y * GW + x] = 1; // edges skipped (half-cell misalignment)
-    const seen = new Uint8Array(n), blobs = [], stack = [];
-    for (let i = 0; i < n; i++) {
-      if (!on[i] || seen[i]) continue;
-      let cnt = 0, sx = 0, sy = 0, mx0 = 1e9, mx1 = -1, my0 = 1e9, my1 = -1; stack.push(i); seen[i] = 1;
-      while (stack.length) {
-        const j = stack.pop(), x = j % GW, y = (j / GW) | 0; cnt++; sx += x; sy += y; mx0 = Math.min(mx0, x); mx1 = Math.max(mx1, x); my0 = Math.min(my0, y); my1 = Math.max(my1, y);
-        for (const q of [j - 1, j + 1, j - GW, j + GW]) if (q >= 0 && q < n && on[q] && !seen[q] && Math.abs((q % GW) - x) <= 1) { seen[q] = 1; stack.push(q); }
+  // ---------------------------------------------------------------- 🎯 where on the screen YOU are (the character, not the screen)
+  // The map is the level without characters, so what's in the picture but not on the map are the sprites. In colour:
+  //  1. line the map up with the picture exactly (emulators stretch the picture a few %, so the match is a few px off),
+  //  2. per pixel, how different the picture is from the map (colours fitted first; a pixel 1 px off still counts as same),
+  //  3. leave out VGMaps' own printing (black-and-white labels like “START”, letters, frames) and the picture's edges,
+  //  4. group what's left into sprite-sized blobs and pick yours: the one you were a moment ago; else near the middle
+  //     of the screen; else the only one / a clearly strongest one. Not sure → null (the pin stays on the screen's middle).
+  // F, M: { w, h, d: RGBA bytes }. F = the play area scaled to real map pixels (F.w ≈ onMap.w); M = the map around it with
+  // `mg` px margin on every side. o.last = { x, y } (px in F) where you were. → { x, y, n } in F's px | null
+  function spotRGBA(F, M, mg, o) {
+    o = o || {};
+    const W = F.w, H = F.h, N = W * H;
+    if (W < 24 || H < 24) return null;
+    const lum = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    const Fl = new Float32Array(N); for (let i = 0; i < N; i++) Fl[i] = lum(F.d, i * 4);
+    const Ml = new Float32Array(M.w * M.h); for (let i = 0; i < Ml.length; i++) Ml[i] = lum(M.d, i * 4);
+    // 1) lining up: picture px (x, y) ↔ map px (mg + dx + (x - W/2)·sx + W/2, …). Coarse on every 3rd px, then fine.
+    const mAt = (sx, sy, dx, dy, x, y) => { const mx = Math.round(mg + dx + (x - W / 2) * sx + W / 2), my = Math.round(mg + dy + (y - H / 2) * sy + H / 2); return mx < 0 || my < 0 || mx >= M.w || my >= M.h ? -1 : my * M.w + mx; };
+    const score = (sx, sy, dx, dy, st) => {
+      let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (let y = 4; y < H - 4; y += st) for (let x = 4; x < W - 4; x += st) { const j = mAt(sx, sy, dx, dy, x, y); if (j < 0) continue; const a = Fl[y * W + x], b = Ml[j]; n++; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b; }
+      const va = saa - sa * sa / n, vb = sbb - sb * sb / n; return n > 50 && va > 0 && vb > 0 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : -1;
+    };
+    let A = { sx: 1, sy: 1, dx: 0, dy: 0, s: score(1, 1, 0, 0, 3) };
+    const fine = () => { const C = Object.assign({}, A);
+      for (let k = -2; k <= 2; k++) for (let l = -2; l <= 2; l++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const sx = C.sx + k * 0.006, sy = C.sy + l * 0.006, v = score(sx, sy, C.dx + dx, C.dy + dy, 3); if (v > A.s) A = { sx, sy, dx: C.dx + dx, dy: C.dy + dy, s: v };
+      } };
+    // the stretch found last time (same game, same capture) is almost always still right: start there, search wide only if not
+    if (o.A) { const v = score(o.A.sx, o.A.sy, o.A.dx, o.A.dy, 3); if (v > A.s) A = { sx: o.A.sx, sy: o.A.sy, dx: o.A.dx, dy: o.A.dy, s: v }; fine(); }
+    if (!o.A || A.s < 0.8) {
+      const lim = Math.max(2, Math.min(mg - 2, 10));
+      for (const sx of [0.92, 0.95, 0.98, 1, 1.02, 1.05, 1.08]) for (const sy of [0.92, 0.95, 0.98, 1, 1.02, 1.05, 1.08])
+        for (let dy = -lim; dy <= lim; dy += 2) for (let dx = -lim; dx <= lim; dx += 2) { const v = score(sx, sy, dx, dy, 5); if (v > A.s) A = { sx, sy, dx, dy, s: v }; }
+      fine();
+    }
+    if (A.s < 0.5) return null; // can't line it up well: not worth guessing
+    // 2) colour fit per channel (picture ≈ g·map + k), then the difference — the smallest among the map px around
+    const g = [1, 1, 1], kk = [0, 0, 0];
+    for (let ch = 0; ch < 3; ch++) {
+      let n = 0, sa = 0, sb = 0, sbb = 0, sab = 0;
+      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const j = mAt(A.sx, A.sy, A.dx, A.dy, x, y); if (j < 0) continue; const a = F.d[(y * W + x) * 4 + ch], b = M.d[j * 4 + ch]; n++; sa += a; sb += b; sbb += b * b; sab += a * b; }
+      const vb = sbb - sb * sb / n; g[ch] = vb > 1 ? (sab - sa * sb / n) / vb : 1; kk[ch] = (sa - g[ch] * sb) / n;
+    }
+    const D = new Float32Array(N), isLabel = new Uint8Array(N);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4; let best = 1e9;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const j = mAt(A.sx, A.sy, A.dx, A.dy, x + ox, y + oy); if (j < 0) continue;
+        let d = 0; for (let ch = 0; ch < 3; ch++) d += Math.abs(F.d[i + ch] - (g[ch] * M.d[j * 4 + ch] + kk[ch]));
+        if (d < best) best = d;
       }
-      const bw = (mx1 - mx0 + 1) * c, bh = (my1 - my0 + 1) * c; // in real map pixels
-      if (cnt >= 2 && bw >= 6 && bh >= 6 && bw <= pw * 0.3 && bh <= ph * 0.35) blobs.push({ x: (sx / cnt + 0.5) * c, y: (sy / cnt + 0.5) * c, cnt, x0: mx0 * c, y0: my0 * c, bw, bh });
+      D[y * W + x] = best === 1e9 ? 0 : best;
     }
-    if (!blobs.length || blobs.length > 25) return null; // nothing — or so many differences the match itself is off
-    // A difference can also be something drawn on the MAP that the game doesn't show: VGMaps' labels (“START”, “E”),
-    // arrows and frames — flat black/white with sharp edges. Those are busier on the map than in the picture; a character is
-    // busier in the picture than the map's floor behind it. Keep only the ones the picture adds.
-    const fs = P.w / pw, busy = (img, x, y, w, h) => { const q = crop(img, x, y, w, h).d; let m = 0, v = 0; for (const t of q) m += t; m /= q.length; for (const t of q) v += (t - m) * (t - m); return Math.sqrt(v / q.length); };
-    for (const q of blobs) {
-      const sF = busy(P, q.x0 * fs, q.y0 * fs, q.bw * fs, q.bh * fs), sM = busy(map.base, x0 + q.x0 * b, y0 + q.y0 * b, q.bw * b, q.bh * b) * Math.abs(a);
-      q.label = sM > sF * 1.15 && sM > 25;
+    // 3) VGMaps' printing: map blocks that are mostly pure black + pure white (text boxes, letters) don't count
+    const B = 6, grey = (d, j) => { const r = d[j], gg = d[j + 1], b = d[j + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); return mx - mn < 40 ? (mx < 45 ? 1 : mn > 210 ? 2 : 0) : 0; };
+    for (let by = 0; by < H; by += B) for (let bx = 0; bx < W; bx += B) {
+      let k0 = 0, k1 = 0, k2 = 0;
+      for (let y = by; y < Math.min(H, by + B); y++) for (let x = bx; x < Math.min(W, bx + B); x++) { const j = mAt(A.sx, A.sy, A.dx, A.dy, x, y); if (j < 0) continue; const t = grey(M.d, j * 4); k0++; if (t === 1) k1++; else if (t === 2) k2++; }
+      if (k0 && k1 >= k0 * 0.15 && k2 >= k0 * 0.15 && k1 + k2 >= k0 * 0.6) for (let y = Math.max(0, by - 2); y < Math.min(H, by + B + 2); y++) for (let x = Math.max(0, bx - 2); x < Math.min(W, bx + B + 2); x++) isLabel[y * W + x] = 1;
     }
-    // A label right over the middle of the screen (e.g. “START” where you begin): you're probably under it — say “the middle”.
-    const mid = blobs.find(q => q.label && q.x0 <= pw / 2 && q.x0 + q.bw >= pw / 2 && q.y0 <= ph / 2 && q.y0 + q.bh >= ph / 2);
-    const kept = blobs.filter(q => !q.label);
-    if (!kept.length) return null;
-    blobs.length = 0; blobs.push(...kept);
-    const lp = o.lastPlayer, sx0 = best.cx - pw / 2, sy0 = best.cy - ph / 2;
-    const fromLast = q => lp ? Math.hypot(sx0 + q.x - lp.px, sy0 + q.y - lp.py) : Infinity, fromMid = q => Math.hypot(q.x / pw - 0.5, q.y / ph - 0.5);
-    // 1) the sprite that was you a moment ago (it can't have gone far)
-    const near = blobs.filter(q => fromLast(q) < Math.max(pw, ph) * 0.3).sort((p, q) => fromLast(p) - fromLast(q))[0];
-    if (near) return { px: sx0 + near.x, py: sy0 + near.y, sprites: blobs.length };
-    if (mid) return null; // under a map label in the middle: the middle it is
-    // 2) otherwise one close to the middle of the screen (where games keep you); an enemy off to the side isn't guessed at
-    const c0 = blobs.sort((p, q) => fromMid(p) - fromMid(q))[0];
-    if (!c0 || (fromMid(c0) > 0.22 && blobs.length > 1)) return null; // (the only thing on screen that isn't the map: that's you)
-    return { px: sx0 + c0.x, py: sy0 + c0.y, sprites: blobs.length };
+    // 4) what's left, in blobs
+    const vals = []; for (let i = 0; i < N; i += 3) vals.push(D[i]); vals.sort((p, q) => p - q);
+    const thr = Math.max(90, vals[Math.floor(vals.length * 0.5)] * 5);
+    const edge = 3, on = new Uint8Array(N);
+    for (let y = edge; y < H - edge; y++) for (let x = edge; x < W - edge; x++) { const i = y * W + x; if (D[i] > thr && !isLabel[i]) on[i] = 1; }
+    const blobs = [], maxW = Math.min(56, W * 0.35), maxH = Math.min(64, H * 0.4);
+    // groups of different pixels (gap: how far apart pixels of one group may be). A group too big to be a character (a map
+    // label, a strip of scenery) is split again with no gap, so a character standing right next to it comes loose.
+    const group = (mask, gap, keep) => {
+      const seen = new Uint8Array(N), st = [], out = [];
+      for (let i = 0; i < N; i++) {
+        if (!mask[i] || seen[i]) continue;
+        const px = []; let n = 0, sx = 0, sy = 0, pow = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; st.push(i); seen[i] = 1;
+        while (st.length) {
+          const j = st.pop(), x = j % W, y = (j / W) | 0; px.push(j); n++; sx += x; sy += y; pow += D[j] - thr; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+          for (let oy = -gap - 1; oy <= gap + 1; oy++) for (let ox = -gap - 1; ox <= gap + 1; ox++) { const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const q = yy * W + xx; if (mask[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
+        }
+        out.push({ x: sx / n, y: sy / n, n, pow, bw: x1 - x0 + 1, bh: y1 - y0 + 1, px });
+      }
+      return out;
+    };
+    const ok = q => q.n >= 12 && q.bw >= 8 && q.bh >= 8 && q.bw <= maxW && q.bh <= maxH && q.n >= q.bw * q.bh * 0.15; // characters are ≥ ~8 px each way
+    for (const q of group(on, 1)) {
+      if (ok(q)) { blobs.push(q); continue; }
+      if (q.bw <= maxW && q.bh <= maxH) continue; // too small / thin: not a character
+      const sub = new Uint8Array(N); for (const j of q.px) sub[j] = 1;
+      for (const r of group(sub, 0)) if (ok(r)) blobs.push(r);
+    }
+    if (!blobs.length || blobs.length > 12) return null; // nothing — or too much differs (wrong spot, a menu, a cutscene)
+    // also where that is on the map, from the map area's top-left (the lining up included)
+    const pick = q => ({ A, x: q.x, y: q.y, mx: A.dx + (q.x - W / 2) * A.sx + W / 2, my: A.dy + (q.y - H / 2) * A.sy + H / 2, n: blobs.length, sure: A.s });
+    const lp = o.last, dist = (q, p) => Math.hypot(q.x - p.x, q.y - p.y), mid = { x: W / 2, y: H / 2 };
+    if (lp) { const near = blobs.filter(q => dist(q, lp) < Math.max(28, Math.min(W, H) * 0.25)).sort((p, q) => dist(p, lp) - dist(q, lp))[0]; if (near) return pick(near); }
+    const c0 = blobs.slice().sort((p, q) => dist(p, mid) - dist(q, mid))[0];
+    if (Math.abs(c0.x - mid.x) < W * 0.2 && Math.abs(c0.y - mid.y) < H * 0.2) return pick(c0);
+    // map printing over the middle of the screen (e.g. “START” where you begin): you may be hidden under it — don't guess
+    let lab = 0, tot = 0; for (let y = Math.round(H * 0.38); y < H * 0.62; y++) for (let x = Math.round(W * 0.38); x < W * 0.62; x++) { tot++; lab += isLabel[y * W + x]; }
+    if (lab > tot * 0.08) return null;
+    if (blobs.length === 1) return pick(c0);
+    const byPow = blobs.slice().sort((p, q) => q.pow - p.pow);
+    return byPow[0].pow >= 1.8 * byPow[1].pow ? pick(byPow[0]) : null;
   }
 
   // ---------------------------------------------------------------- the map, ready for searching
@@ -237,7 +287,7 @@
 
   function locate(map, frame, o) {
     o = o || {}; const t0 = Date.now(), minConf = o.minConf != null ? +o.minConf : 0.6, b = map.scale;
-    let G = null;
+    let G = null; const fw0 = frame.w, fh0 = frame.h;
     if (o.box) { G = o.box; frame = crop(frame, G.x, G.y, G.w, G.h); } // only the game picture (no bezel / border)
     const tr = o.trim === false ? { img: frame } : trim(frame), F = tr.img;
     const top = Math.max(0, Math.min(0.45, +o.ignoreTop || 0)), bot = Math.max(0, Math.min(0.45, +o.ignoreBottom || 0));
@@ -289,8 +339,9 @@
     const W = map.natW, H = map.natH, pct = v => Math.round(v * 1000) / 10;
     // A bit under the bar but clearly the only good spot on the map (map labels / colour filters lower the score): still a match.
     const clear = !best.ambiguous && best.s >= minConf - 0.15 && (best.margin || 0) >= 0.1;
-    let me = null; if (o.player !== false && (best.s >= minConf || clear)) { try { me = playerSpot(map, P, best, o); } catch (e) { me = null; } }
-    return { player: me ? { x: pct(me.px / W), y: pct(me.py / H), px: Math.round(me.px), py: Math.round(me.py), sprites: me.sprites } : null, ok: best.s >= minConf || clear, clear: best.s < minConf && clear, margin: Math.round((best.margin || 0) * 1000) / 1000, conf: Math.round(best.s * 1000) / 1000, x: pct(best.cx / W), y: pct(best.cy / H), cx: Math.round(best.cx), cy: Math.round(best.cy),
+    // where the play area is: in the picture (px of the picture given) and on the map (real map px) — for 🎯 spotting you in it
+    const tb = tr.box || { x: 0, y: 0 }, play = { x: (G ? G.x : 0) + tb.x, y: (G ? G.y : 0) + tb.y + F.h * top, w: F.w, h: F.h * (1 - top - bot), fw: fw0, fh: fh0 }, onMap = { x: best.cx - best.pw / 2, y: best.cy - best.ph / 2, w: best.pw, h: best.ph };
+    return { play, onMap, ok: best.s >= minConf || clear, clear: best.s < minConf && clear, margin: Math.round((best.margin || 0) * 1000) / 1000, conf: Math.round(best.s * 1000) / 1000, x: pct(best.cx / W), y: pct(best.cy / H), cx: Math.round(best.cx), cy: Math.round(best.cy),
       rect: { x: pct((best.cx - best.pw / 2) / W), y: pct((best.cy - best.ph / 2) / H), w: pct(best.pw / W), h: pct(best.ph / H) },
       size: { tw: Math.round(best.tw), th: Math.round(best.th) }, near: !!best.near, ambiguous: !!best.ambiguous, tried, ms: Date.now() - t0,
       cands: best.ambiguous && best.cands && best.cands.length > 1 ? best.cands.map(q => ({ x: pct(q.cx / W), y: pct(q.cy / H), cx: Math.round(q.cx), cy: Math.round(q.cy), conf: Math.round(q.s * 1000) / 1000 })) : undefined };
@@ -592,8 +643,6 @@
     }
     const im = await loadImage(/^data:/.test(frame) ? frame : 'data:image/png;base64,' + frame), w = im.naturalWidth, h = im.naturalHeight;
     const g = gray(pixels(im, w, h), w, h);
-    const LP = this.lastPlayer && this.lastPlayer.key === key && Date.now() - this.lastPlayer.at < 15000 ? this.lastPlayer : null;
-    opts = Object.assign({}, opts, { lastPlayer: LP, player: opts && opts.sprite === false ? false : undefined });
     const r = await this.call({ type: 'find', key, frame: g, opts }, [g.d.buffer]), res = r.result;
     // Two pictures in a row landing on the same spot, each only a little under the bar: that's where you are.
     const mc = opts && opts.minConf != null ? +opts.minConf : 0.6, P = this.prevHit;
@@ -602,8 +651,27 @@
     this.prevHit = res && res.conf >= mc - 0.15 && !res.ambiguous ? { key, cx: res.cx, cy: res.cy, at: Date.now() } : null;
     if (res && res.ok && res.size && res.size.tw) this.lastSize = { tw: res.size.tw, th: res.size.th }; // this game's screen size on its maps
     // The pin goes on your character (not just the middle of the screen) when it can be told apart from the map.
-    if (res && res.ok && res.player) { res.screenX = res.x; res.screenY = res.y; res.x = res.player.x; res.y = res.player.y; res.onPlayer = true; this.lastPlayer = { key, px: res.player.px, py: res.player.py, at: Date.now() }; }
-    else if (res && res.ok) this.lastPlayer = null;
+    // 🎯 the pin on your character (not just the middle of the screen), when it can be picked out
+    if (res && res.ok && !(opts && opts.sprite === false) && res.play && res.onMap && this.img) {
+      try {
+        const LP = this.lastPlayer && this.lastPlayer.key === key && Date.now() - this.lastPlayer.at < 15000 ? this.lastPlayer : null;
+        const P = res.play, Q = res.onMap, sc = im.naturalWidth / P.fw, Wd = Math.round(Q.w), Hd = Math.round(Q.h), mg = Math.round(Math.max(Wd, Hd) * 0.06) + 6;
+        if (Wd >= 24 && Hd >= 24 && Wd * Hd < 1.5e6) {
+          const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd; let x = cv.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+          x.drawImage(im, P.x * sc, P.y * sc, P.w * sc, P.h * sc, 0, 0, Wd, Hd); const F = { w: Wd, h: Hd, d: x.getImageData(0, 0, Wd, Hd).data };
+          const cm = document.createElement('canvas'); cm.width = Wd + 2 * mg; cm.height = Hd + 2 * mg; x = cm.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false;
+          x.drawImage(this.img, Q.x - mg, Q.y - mg, Wd + 2 * mg, Hd + 2 * mg, 0, 0, Wd + 2 * mg, Hd + 2 * mg); const M = { w: cm.width, h: cm.height, d: x.getImageData(0, 0, cm.width, cm.height).data };
+          const sp = spotRGBA(F, M, mg, { last: LP ? { x: LP.px - Q.x, y: LP.py - Q.y } : null, A: this.spotA && this.spotA.key === key ? this.spotA.A : null });
+          if (sp && sp.A) this.spotA = { key, A: { sx: sp.A.sx, sy: sp.A.sy, dx: 0, dy: 0 } }; // the stretch carries over (the shift doesn't)
+          if (sp) {
+            const px = Q.x + sp.mx, py = Q.y + sp.my, nw = this.nat.w, nh = this.nat.h;
+            res.player = { x: Math.round(px / nw * 1000) / 10, y: Math.round(py / nh * 1000) / 10, px: Math.round(px), py: Math.round(py), sprites: sp.n };
+            res.screenX = res.x; res.screenY = res.y; res.x = res.player.x; res.y = res.player.y; res.onPlayer = true;
+            this.lastPlayer = { key, px, py, at: Date.now() };
+          } else this.lastPlayer = null;
+        }
+      } catch (e) { /* the middle of the screen, as before */ }
+    }
     if (opts && +opts.fast > 0) { FAST.until = Date.now() + 15000; FAST.ms = +opts.fast; } // the app wants pictures quicker for a bit
     if (opts && opts.tiebreak && res && res.cands && res.cands.length > 1 && this.img && this.key === key) { try { res.sheet = this.sheet(im, res); } catch (e) { /* no canvas: no AI pick */ } }
     return res;
@@ -627,5 +695,5 @@
     return c.toDataURL('image/jpeg', 0.8);
   };
 
-  return { gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
+  return { spotRGBA, gray, resize, crop, trim, prep, ncc, scan, sizes, locate, locateGame, hudRows, scanAll, gameArea, motionUpdate, shift, hudDot, MapIndex, serve, Client, NATIVE, MAXPX, delay };
 });

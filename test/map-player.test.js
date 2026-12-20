@@ -1,42 +1,36 @@
-// 📍 The pin on your character: what's on the screen but not on the map (the sprites) is found, and the player's one picked.
+// 🎯 The pin on your character: what's in the picture but not on the map (in colour, after lining the two up exactly).
 const test = require('node:test');
 const assert = require('node:assert');
 const ML = require('../public/js/map-locate.js');
 const OBSMock = require('./mock-obs.js');
 
-const rgbGray = img => { const d = new Float32Array(img.w * img.h); for (let i = 0; i < d.length; i++) d[i] = (img.d[i * 3] * 77 + img.d[i * 3 + 1] * 150 + img.d[i * 3 + 2] * 29) / 256; return { w: img.w, h: img.h, d }; };
-const map = OBSMock.makeMap(42), M = new ML.MapIndex(rgbGray(map), 1);
-// a 12×16 "character" (checkered, unlike the map) at x, y of a 256×224 screen
-const sprite = (g, x, y) => { for (let j = 0; j < 16; j++) for (let i = 0; i < 12; i++) g.d[(y + j) * g.w + x + i] = (i + j) % 2 ? 250 : 5; return g; };
+const map = OBSMock.makeMap(42); // { w, h, d: RGB }
+// a piece of the map as RGBA, optionally stretched sideways (emulators do that)
+const piece = (x0, y0, w, h, sx = 1) => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const mx = Math.round(x0 + w / 2 + (x - w / 2) * sx), my = y0 + y, j = (my * map.w + mx) * 3, i = (y * w + x) * 4; d[i] = map.d[j]; d[i + 1] = map.d[j + 1]; d[i + 2] = map.d[j + 2]; d[i + 3] = 255; } return { w, h, d }; };
+// a 12×16 character: green with a dark outline (unlike anything on the map)
+const hero = (F, x, y, c = [40, 200, 60]) => { for (let j = 0; j < 16; j++) for (let i = 0; i < 12; i++) { const k = ((y + j) * F.w + x + i) * 4, edge = !i || !j || i === 11 || j === 15; F.d[k] = edge ? 10 : c[0]; F.d[k + 1] = edge ? 10 : c[1]; F.d[k + 2] = edge ? 10 : c[2]; } return F; };
+const MG = 16, X = 400, Y = 300, W = 192, H = 160;
+const mapAround = () => piece(X - MG, Y - MG, W + 2 * MG, H + 2 * MG);
+const near = (p, x, y, tol = 3) => assert.ok(p && Math.abs(p.mx - x) <= tol && Math.abs(p.my - y) <= tol, JSON.stringify(p && { mx: p.mx, my: p.my }) + ` wanted ${x},${y}`);
 
-test('the pin goes on the character, not the middle of the screen', () => {
-  const g = sprite(rgbGray(OBSMock.shot(map, { x: 400, y: 300, width: 256 })), 30, 170);
-  const r = ML.locate(M, g, { console: 'SNES/Super Famicom' });
-  assert.ok(r.ok);
-  assert.ok(r.player, 'a character was found');
-  assert.ok(Math.abs(r.player.px - (400 + 36)) <= 4 && Math.abs(r.player.py - (300 + 178)) <= 4, JSON.stringify(r.player));
-  assert.ok(Math.abs(r.cx - 528) <= 4, 'the screen centre is still reported for following');
+test('finds the character anywhere on the screen', () => {
+  near(ML.spotRGBA(hero(piece(X, Y, W, H), 20, 120), mapAround(), MG), 26, 128);
 });
-test('two characters: follows the one that was the player last time; no history → the one nearer the middle', () => {
-  const g = () => sprite(sprite(rgbGray(OBSMock.shot(map, { x: 400, y: 300, width: 256 })), 40, 170), 122, 104);
-  const fresh = ML.locate(M, g(), { console: 'SNES/Super Famicom' });
-  assert.ok(Math.abs(fresh.player.px - (400 + 128)) <= 4, 'middle one: ' + JSON.stringify(fresh.player));
-  const followed = ML.locate(M, g(), { console: 'SNES/Super Famicom', lastPlayer: { px: 400 + 40, py: 300 + 175 } });
-  assert.ok(Math.abs(followed.player.px - (400 + 46)) <= 4, 'followed: ' + JSON.stringify(followed.player));
+test('still finds it when the picture is stretched a few % (emulator aspect)', () => {
+  const p = ML.spotRGBA(hero(piece(X, Y, W, H, 0.95), 140, 30), mapAround(), MG);
+  assert.ok(p, 'found'); assert.ok(Math.abs(p.my - 38) <= 3 && Math.abs(p.mx - (W / 2 + (146 - W / 2) * 0.95)) <= 4, JSON.stringify(p));
 });
-test('no character on screen (or turned off): no player spot', () => {
-  const r = ML.locate(M, rgbGray(OBSMock.shot(map, { x: 400, y: 300, width: 256 })), { console: 'SNES/Super Famicom' });
-  assert.equal(r.player, null);
-  const off = ML.locate(M, sprite(rgbGray(OBSMock.shot(map, { x: 400, y: 300, width: 256 })), 30, 170), { console: 'SNES/Super Famicom', player: false });
-  assert.equal(off.player, null);
+test('two characters: follows the one you were; no history → the one nearer the middle', () => {
+  const F = () => hero(hero(piece(X, Y, W, H), 20, 120), W / 2 - 6, H / 2 - 8, [200, 60, 200]);
+  near(ML.spotRGBA(F(), mapAround(), MG), W / 2, H / 2);
+  near(ML.spotRGBA(F(), mapAround(), MG, { last: { x: 24, y: 125 } }), 26, 128);
 });
-test('a VGMaps label printed on the map (not in the game) is not taken for the character', () => {
-  const g0 = rgbGray(map), lab = { w: g0.w, h: g0.h, d: Float32Array.from(g0.d) };
-  // “START”-style label: black box with white bars, on the map only, over the middle of the screen at 400,300
-  for (let j = 0; j < 14; j++) for (let i = 0; i < 40; i++) lab.d[(300 + 106 + j) * lab.w + 400 + 108 + i] = (j > 3 && j < 10 && i % 6 < 3) ? 255 : 0;
-  const L = new ML.MapIndex(lab, 1);
-  const g = sprite(rgbGray(OBSMock.shot(map, { x: 400, y: 300, width: 256 })), 122, 104); // you, standing under the label
-  const r = ML.locate(L, g, { console: 'SNES/Super Famicom' });
-  assert.ok(r.ok);
-  assert.equal(r.player, null, 'falls back to the middle of the screen: ' + JSON.stringify(r.player));
+test('VGMaps printing over the middle (you under “START”) is not a character, and it doesn’t guess elsewhere', () => {
+  const M = mapAround();
+  for (let j = 0; j < 22; j++) for (let i = 0; i < 70; i++) { const k = ((MG + H / 2 - 11 + j) * M.w + MG + W / 2 - 35 + i) * 4, v = (j > 5 && j < 16 && i % 7 < 3) ? 255 : 0; M.d[k] = M.d[k + 1] = M.d[k + 2] = v; }
+  const F = hero(hero(piece(X, Y, W, H), W / 2 - 6, H / 2 - 8), 150, 20, [220, 80, 220]); // you (under the label) + an enemy
+  assert.equal(ML.spotRGBA(F, M, MG), null);
+});
+test('nothing on screen but the map: no spot', () => {
+  assert.equal(ML.spotRGBA(piece(X, Y, W, H), mapAround(), MG), null);
 });
