@@ -130,17 +130,32 @@
         for (const q of [j - 1, j + 1, j - GW, j + GW]) if (q >= 0 && q < n && on[q] && !seen[q] && Math.abs((q % GW) - x) <= 1) { seen[q] = 1; stack.push(q); }
       }
       const bw = (mx1 - mx0 + 1) * c, bh = (my1 - my0 + 1) * c; // in real map pixels
-      if (cnt >= 2 && bw >= 6 && bh >= 6 && bw <= pw * 0.3 && bh <= ph * 0.35) blobs.push({ x: (sx / cnt + 0.5) * c, y: (sy / cnt + 0.5) * c, cnt });
+      if (cnt >= 2 && bw >= 6 && bh >= 6 && bw <= pw * 0.3 && bh <= ph * 0.35) blobs.push({ x: (sx / cnt + 0.5) * c, y: (sy / cnt + 0.5) * c, cnt, x0: mx0 * c, y0: my0 * c, bw, bh });
     }
     if (!blobs.length || blobs.length > 25) return null; // nothing — or so many differences the match itself is off
+    // A difference can also be something drawn on the MAP that the game doesn't show: VGMaps' labels (“START”, “E”),
+    // arrows and frames — flat black/white with sharp edges. Those are busier on the map than in the picture; a character is
+    // busier in the picture than the map's floor behind it. Keep only the ones the picture adds.
+    const fs = P.w / pw, busy = (img, x, y, w, h) => { const q = crop(img, x, y, w, h).d; let m = 0, v = 0; for (const t of q) m += t; m /= q.length; for (const t of q) v += (t - m) * (t - m); return Math.sqrt(v / q.length); };
+    for (const q of blobs) {
+      const sF = busy(P, q.x0 * fs, q.y0 * fs, q.bw * fs, q.bh * fs), sM = busy(map.base, x0 + q.x0 * b, y0 + q.y0 * b, q.bw * b, q.bh * b) * Math.abs(a);
+      q.label = sM > sF * 1.15 && sM > 25;
+    }
+    // A label right over the middle of the screen (e.g. “START” where you begin): you're probably under it — say “the middle”.
+    const mid = blobs.find(q => q.label && q.x0 <= pw / 2 && q.x0 + q.bw >= pw / 2 && q.y0 <= ph / 2 && q.y0 + q.bh >= ph / 2);
+    const kept = blobs.filter(q => !q.label);
+    if (!kept.length) return null;
+    blobs.length = 0; blobs.push(...kept);
     const lp = o.lastPlayer, sx0 = best.cx - pw / 2, sy0 = best.cy - ph / 2;
-    const score = q => {
-      const mx = sx0 + q.x, my = sy0 + q.y;
-      if (lp && Math.hypot(mx - lp.px, my - lp.py) < Math.max(pw, ph) * 0.35) return Math.hypot(mx - lp.px, my - lp.py) / pw - 1; // follow the same sprite
-      return Math.hypot(q.x / pw - 0.5, q.y / ph - 0.5) - Math.min(0.15, q.cnt / 400);
-    };
-    const pick = blobs.sort((p, q) => score(p) - score(q))[0];
-    return { px: sx0 + pick.x, py: sy0 + pick.y, sprites: blobs.length };
+    const fromLast = q => lp ? Math.hypot(sx0 + q.x - lp.px, sy0 + q.y - lp.py) : Infinity, fromMid = q => Math.hypot(q.x / pw - 0.5, q.y / ph - 0.5);
+    // 1) the sprite that was you a moment ago (it can't have gone far)
+    const near = blobs.filter(q => fromLast(q) < Math.max(pw, ph) * 0.3).sort((p, q) => fromLast(p) - fromLast(q))[0];
+    if (near) return { px: sx0 + near.x, py: sy0 + near.y, sprites: blobs.length };
+    if (mid) return null; // under a map label in the middle: the middle it is
+    // 2) otherwise one close to the middle of the screen (where games keep you); an enemy off to the side isn't guessed at
+    const c0 = blobs.sort((p, q) => fromMid(p) - fromMid(q))[0];
+    if (!c0 || (fromMid(c0) > 0.22 && blobs.length > 1)) return null; // (the only thing on screen that isn't the map: that's you)
+    return { px: sx0 + c0.x, py: sy0 + c0.y, sprites: blobs.length };
   }
 
   // ---------------------------------------------------------------- the map, ready for searching

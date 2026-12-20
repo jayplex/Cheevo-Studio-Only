@@ -30,3 +30,13 @@ test('no character on screen (or turned off): no player spot', () => {
   const off = ML.locate(M, sprite(rgbGray(OBSMock.shot(map, { x: 400, y: 300, width: 256 })), 30, 170), { console: 'SNES/Super Famicom', player: false });
   assert.equal(off.player, null);
 });
+test('a VGMaps label printed on the map (not in the game) is not taken for the character', () => {
+  const g0 = rgbGray(map), lab = { w: g0.w, h: g0.h, d: Float32Array.from(g0.d) };
+  // “START”-style label: black box with white bars, on the map only, over the middle of the screen at 400,300
+  for (let j = 0; j < 14; j++) for (let i = 0; i < 40; i++) lab.d[(300 + 106 + j) * lab.w + 400 + 108 + i] = (j > 3 && j < 10 && i % 6 < 3) ? 255 : 0;
+  const L = new ML.MapIndex(lab, 1);
+  const g = sprite(rgbGray(OBSMock.shot(map, { x: 400, y: 300, width: 256 })), 122, 104); // you, standing under the label
+  const r = ML.locate(L, g, { console: 'SNES/Super Famicom' });
+  assert.ok(r.ok);
+  assert.equal(r.player, null, 'falls back to the middle of the screen: ' + JSON.stringify(r.player));
+});

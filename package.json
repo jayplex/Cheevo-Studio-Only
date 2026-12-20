@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.8",
+  "version": "1.35.9",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.9": "\ud83d\udccd Character pin: VGMaps' printed labels (\u201cSTART\u201d, room letters) are no longer mistaken for your character, and when it isn't sure which sprite is you it keeps the pin in the middle of the screen instead of jumping to an enemy.",
     "1.35.8": "\ud83d\udccd The map pin now goes on your character, not just the middle of the screen: whatever is on screen but not on the map (the sprites) is found and the player's one is followed \u2014 big help in games that don't keep you centred (single-screen rooms, side-scrollers). Map & guide \u2192 \ud83d\udccd You are here \u2192 \u201cPut the pin on my character\u201d.",
     "1.35.7": "\ud83d\udccd The map overlay hides itself when it can\u2019t find you on any map for 10 seconds \u2014 it keeps looking and slides back in as soon as it finds you (Map & guide \u2192 \ud83d\udccd You are here \u2192 \u201cHide the map while it can\u2019t find me\u201d, seconds adjustable; the pop-out window stays up).",
     "1.35.6": "\ud83d\udccd Map finds you faster when you change area: every map of the game is prepared in the background, the all-maps check runs at the screen size your maps already matched at (about 5\u00d7 quicker), and while lost it looks every ~1 s for a bit.",
