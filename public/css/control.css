@@ -347,3 +347,8 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
 .canvas-bar .cv-own { align-items: center; gap: 6px; }
 .canvas-bar .cv-own[hidden] { display: none; }
 .canvas-bar .cv-own input { width: 90px; }
+
+/* 🖥️ Setup → App window */
+#appwin-card .aw-state { margin: 10px 0; }
+#appwin-card .aw-grid { margin: 8px 0; align-items: start; }
+#appwin-card .aw-sub { margin-left: 26px; }

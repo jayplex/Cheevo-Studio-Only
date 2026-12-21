@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cheevo Studio</title><link rel="icon" href="/icons/app-192.png"><meta name="theme-color" content="#0f2a2e">
+<style>
+  html,body{height:100%;margin:0;background:#0b1d24;color:#e8ebff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:560px;margin:0 auto;padding:12vh 24px;text-align:center}
+  img{width:96px;height:96px;border-radius:22px;box-shadow:0 12px 40px #0008}
+  h1{font-size:1.5em;margin:18px 0 6px} p{color:#b7bde0} code{background:#ffffff14;padding:2px 6px;border-radius:6px;color:#fff}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5a623;margin-right:6px;animation:p 1.2s infinite}
+  @keyframes p{50%{opacity:.25}} button{margin-top:14px;padding:9px 18px;border-radius:10px;border:0;background:#f5c542;color:#0f2a2e;font-weight:700;cursor:pointer}
+</style></head>
+<body><main>
+  <img src="/icons/app-192.png" alt="">
+  <h1>Cheevo Studio isn’t running</h1>
+  <p>Start it with <code>start.bat</code> (Windows) or <code>start.sh</code> (Mac / Linux) in the Cheevo Studio folder. This window opens it by itself once it’s running.</p>
+  <p>Tip: in Cheevo Studio, <b>Setup → 🖥️ App window</b> has <b>Start Cheevo Studio when I log in</b>, so it’s always ready.</p>
+  <p><span class="dot"></span>Waiting for Cheevo Studio…</p>
+  <button onclick="location.reload()">Try again</button>
+</main>
+<script>setInterval(()=>fetch('/api/update',{cache:'no-store'}).then(r=>{if(r.ok)location.replace('/')}).catch(()=>{}),2500)</script>
+</body></html>

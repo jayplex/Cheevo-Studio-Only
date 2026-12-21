@@ -8,6 +8,13 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const port = Number(process.env.PORT) || 4747;
+// --open: then open Cheevo Studio's window — the installed app if you installed it (Setup → 🖥️ App window), else a tab.
+const OPEN = process.argv.includes('--open');
+function openUp() {
+  if (!OPEN) return;
+  let mode = 'auto'; try { mode = ((JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')) || {}).app || {}).open || 'auto'; } catch (e) { /* no settings yet */ }
+  try { require('./app-window.js').openWindow(`http://localhost:${port}`, mode); } catch (e) { console.error('Couldn’t open the window: ' + e.message); }
+}
 const LOG_FILE = path.join(__dirname, 'cheevo-studio.log');
 const answering = () => new Promise(res => {
   const s = net.connect(port, '127.0.0.1', () => { s.end(); res(true); });
@@ -15,7 +22,7 @@ const answering = () => new Promise(res => {
 });
 
 (async () => {
-  if (await answering()) { console.log(`Cheevo Studio is already running → http://localhost:${port}`); return; }
+  if (await answering()) { console.log(`Cheevo Studio is already running → http://localhost:${port}`); openUp(); return; }
   const out = fs.openSync(LOG_FILE, 'w');
   const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
     cwd: __dirname, detached: true, windowsHide: true, stdio: ['ignore', out, out],
@@ -28,7 +35,7 @@ const answering = () => new Promise(res => {
     if (await answering()) {
       console.log(`Cheevo Studio is running in the background → http://localhost:${port}`);
       console.log('Stop it from the Setup tab (Stop Cheevo Studio).');
-      process.exit(0);
+      openUp(); setTimeout(() => process.exit(0), 300);
     }
   }
   let log = ''; try { log = fs.readFileSync(LOG_FILE, 'utf8').slice(-1500); } catch (e) { /* no log */ }

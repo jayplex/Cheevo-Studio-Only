@@ -25,6 +25,7 @@ function spawnBackground(extraEnv) {
 
 const Defaults = require('./public/js/defaults.js');
 const { Updater } = require('./updater.js');
+const AppWindow = require('./app-window.js');
 const { LaunchBox, TYPES: LB_TYPES } = require('./launchbox.js');
 
 const ROOT = __dirname;
@@ -853,7 +854,7 @@ function safetyCopy() { // how things were right before an import, sign-ins incl
 }
 
 // ---------------------------------------------------------------- HTTP
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.apng': 'image/apng', '.svg': 'image/svg+xml', '.webm': 'video/webm', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.apng': 'image/apng', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.webm': 'video/webm', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
 const MEDIA_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.apng', '.webm', '.mp4', '.mov', '.mp3', '.wav', '.ogg', '.m4a']);
 
 // /overlay/<type>: the alerts canvas plus every RetroAchievements data overlay.
@@ -971,6 +972,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
       if (req.method === 'GET' && p === '/api/prestream') return sendJson(res, 200, prestreamState());
+      if (req.method === 'GET' && p === '/api/app') return sendJson(res, 200, AppWindow.status(config)); // 🖥️ (changes: POST, below)
       if (req.method === 'GET' && p === '/api/backup/media-size') return sendJson(res, 200, { count: mediaFiles(MEDIA).length, bytes: mediaSize(MEDIA) });
       if (req.method === 'GET' && p === '/api/backup') { // settings only, never passwords or keys
         if (url.searchParams.get('media') === '1') return backupMedia.send(res, exportSettings(), 'cheevo-studio-backup'); // settings + the media folder in one zip
@@ -1097,6 +1099,15 @@ const server = http.createServer(async (req, res) => {
         }
         saveConfig(); broadcastConfig();
         return sendJson(res, 200, { ok: true, config: publicConfig() });
+      }
+      if (p === '/api/app') { // 🖥️ the app window: how start opens it, and “start when I log in” (app-window.js)
+        if (req.method === 'POST') {
+          const b = body || {};
+          if (b.open && AppWindow.MODES.includes(b.open)) { config.app = Object.assign({}, config.app, { open: b.open }); saveConfig(); }
+          if (b.login) { try { AppWindow.setLogin(!!b.login.on, !!b.login.open); } catch (e) { return sendJson(res, 500, { error: 'Couldn’t change the log-in item: ' + e.message }); } }
+          if (b.openNow) AppWindow.openWindow(`http://localhost:${PORT}`, b.openNow === 'window' ? 'window' : 'auto');
+        }
+        return sendJson(res, 200, AppWindow.status(config));
       }
       if (p === '/api/quit') {
         sendJson(res, 200, { ok: true });
@@ -1251,6 +1262,21 @@ async function autoUpdate() {
   tryInstall();
 }
 setTimeout(autoUpdate, Number(process.env.CHEEVO_UPDATE_DELAY_MS) || 20000);
+// Left running for days (the app window, “start when I log in”): look again every 6 hours — installed only while
+// you're not live and no alert has played for 10 minutes, so never in the middle of a stream.
+setInterval(async () => {
+  if ((config.updates && config.updates.auto === false) || updater.status.installing) return;
+  const live = () => { try { return !!(obs && obs.streaming); } catch (e) { return false; } };
+  if (live()) return;
+  try { await updater.check(); } catch (e) { return; }
+  if (!updater.status.available) return;
+  const tryInstall = async () => {
+    if (config.updates && config.updates.auto === false) return;
+    if (live() || Date.now() - lastAlertAt < 600000) return setTimeout(tryInstall, 5 * 60000);
+    if (await updater.apply()) restartAfterUpdate();
+  };
+  tryInstall();
+}, Number(process.env.CHEEVO_UPDATE_EVERY_MS) || 6 * 3600 * 1000).unref();
 
 // Already running (start.bat double-clicked twice, or an old window left open): say so instead of crashing.
 let listenTries = 0;

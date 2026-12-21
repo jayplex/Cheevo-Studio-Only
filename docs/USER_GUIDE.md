@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.16. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.17. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -62,6 +62,7 @@ The dot at the top right shows whether tracking is running and which game it's t
 - **Now tracking** — the game you're playing, picked up automatically from RetroAchievements. Bonus, specialty and exclusive sets are tracked alongside the main set, each with its own progress and mastery alert.
 - **Game images** — images come from RetroAchievements by default. If you use **LaunchBox**, point the app at your LaunchBox folder to use your own box art, 3D boxes, clear logos, carts, fanart and screenshots instead.
 - **Updates** — check for and install new versions (see [Updates](#updates-and-your-files)).
+- **🖥️ App window** — run Cheevo Studio in its own window with its own icon on the taskbar (Windows) or Dock (Mac). Install it from **Edge** (⋯ → Apps → *Install this site as an app*), **Chrome** (the install icon in the address bar) or **Safari** on a Mac (File → *Add to Dock*), or press **🖥️ Install** on the card. Then pin it. **When I start Cheevo Studio, open…** picks what `start.bat` / `start.sh` opens. **Start Cheevo Studio when I log in** starts it in the background when you log in, and can open its window too. If you open the window while Cheevo Studio isn't running, it says so and opens by itself once it starts.
 - **Stream labels** — text files (current game, points, progress…) that OBS *Text* sources can read.
 
 ---
@@ -316,6 +317,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.17** — 🖥️ App window: Cheevo Studio can now run in its own window with its own icon on your taskbar / Dock (Windows and Mac). New Setup card “🖥️ App window”: install it as an app from Edge or Chrome (Safari on a Mac: Add to Dock) — no download, no security warnings — then start.bat / start.sh opens that window instead of a browser tab. Optional “Start Cheevo Studio when I log in”. If the window opens while Cheevo Studio isn't running, it says so and opens by itself once it starts. New app icon. Automatic updates also look again every 6 hours while the app is left running, never mid-stream.
 - **1.35.16** — 📦 Import everything: a new “📦 Import everything…” button next to Import settings brings in all of a backup at once — every part of your settings, the media files in it and (in your own full backups) the sign-ins — after one confirmation. The import preview has an “📦 Import everything” button too. If you pick a settings-only .json, it tells you there's no media in that file and how to make one that has it (“Include my media files” or “📦 Back up everything”).
 - **1.35.15** — ⚔️ Map: battles and menus no longer lose your spot. The app learns each game's battle (and menu) screens — after you come back to the same spot — and when one shows up again, the pin stays where you were (marked ⚔️) instead of hunting through other maps or hiding the map. Rich Presence saying you're in a battle counts too. 🗂️ The Map & guide settings are tidier: every section folds (remembered), a sticky bar has “🔎 Find a setting…” and “Jump to a section”, and the rarely-changed tracking options sit under “⚙️ Fine-tuning”.
 - **1.35.14** — 🎯 Map pin on your character, smarter: it learns what your character looks like in each game (and where the game keeps you on screen), so it picks you out from enemies. Waterfalls and other busy scenery are no longer mistaken for you, ladders and poles are ignored, the plain map is shown instead of its “(Enemies)” copy, the pin glides instead of hopping, and the character search runs off the page's main thread so the overlay doesn't stutter. New in 📍 You are here: “🎨 Forget my look in this game”.
