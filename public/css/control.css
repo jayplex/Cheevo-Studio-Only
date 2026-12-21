@@ -352,3 +352,10 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
 #appwin-card .aw-state { margin: 10px 0; }
 #appwin-card .aw-grid { margin: 8px 0; align-items: start; }
 #appwin-card .aw-sub { margin-left: 26px; }
+
+/* 🖥️ Installed app window with its title bar hidden (Edge / Chrome “window controls overlay”): the header is the title
+   bar then — drag the window by it, its buttons still click, and nothing sits under the window's own buttons. */
+@media (display-mode: window-controls-overlay) {
+  header { -webkit-app-region: drag; app-region: drag; padding-left: max(18px, env(titlebar-area-x, 0px)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); }
+  header button, header a, header input, header select, header label, header nav, header .brand img { -webkit-app-region: no-drag; app-region: no-drag; }
+}
