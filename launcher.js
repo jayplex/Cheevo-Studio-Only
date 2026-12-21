@@ -12,6 +12,9 @@ const port = Number(process.env.PORT) || 4747;
 const OPEN = process.argv.includes('--open');
 function openUp() {
   if (!OPEN) return;
+  // Never twice within 20 s: whatever opens the window can't end up starting this again and again.
+  const stamp = path.join(__dirname, '.last-open'); try { if (Date.now() - fs.statSync(stamp).mtimeMs < 20000) return; } catch (e) { /* first time */ }
+  try { fs.writeFileSync(stamp, String(Date.now())); } catch (e) { /* read-only folder */ }
   let mode = 'auto'; try { mode = ((JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')) || {}).app || {}).open || 'auto'; } catch (e) { /* no settings yet */ }
   try { require('./app-window.js').openWindow(`http://localhost:${port}`, mode); } catch (e) { console.error('Couldn’t open the window: ' + e.message); }
 }

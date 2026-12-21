@@ -27,11 +27,17 @@ test('opening: the installed app when there is one, else a tab — or nothing', 
   assert.equal(A.plan('http://localhost:4747', 'none'), null);
   assert.equal(A.plan('http://localhost:4747', 'auto', 'win32').how, 'browser');
   const lnk = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Chrome Apps', 'Cheevo Studio.lnk');
-  fs.mkdirSync(path.dirname(lnk), { recursive: true }); fs.writeFileSync(lnk, '');
+  fs.mkdirSync(path.dirname(lnk), { recursive: true });
+  // your own shortcut to start.bat with the same name isn't the app window (it would just start the app again and again)
+  const mine = path.join(HOME, 'Desktop', 'Cheevo Studio.lnk'); fs.mkdirSync(path.dirname(mine), { recursive: true }); fs.writeFileSync(mine, Buffer.from('L\0\0\0 E:\\Stream\\start.bat', 'utf16le'));
+  assert.equal(A.installedApp('win32'), null);
+  fs.writeFileSync(lnk, Buffer.concat([Buffer.from('L\0\0\0'), Buffer.from('C:\\Program Files\\Google\\Chrome\\Application\\chrome_proxy.exe --profile-directory=Default --app-id=abcdef', 'utf16le')]));
   assert.equal(A.installedApp('win32'), lnk);
   assert.deepEqual(A.plan('http://localhost:4747', 'auto', 'win32'), { how: 'app', cmd: 'explorer.exe', args: [lnk] });
   assert.equal(A.plan('http://localhost:4747', 'browser', 'win32').how, 'browser', 'a tab when asked, even when installed');
-  const app = path.join(HOME, 'Applications', 'Edge Apps.localized', 'Cheevo Studio.app'); fs.mkdirSync(app, { recursive: true });
+  const app = path.join(HOME, 'Applications', 'Edge Apps.localized', 'Cheevo Studio.app'); fs.mkdirSync(path.join(app, 'Contents'), { recursive: true });
+  assert.equal(A.installedApp('darwin'), null, 'no Info.plist: not the browser’s app');
+  fs.writeFileSync(path.join(app, 'Contents', 'Info.plist'), '<plist><dict><key>CrAppModeShortcutID</key><string>abc</string></dict></plist>');
   assert.deepEqual(A.plan('http://localhost:4747', 'auto', 'darwin'), { how: 'app', cmd: 'open', args: [app] });
   assert.equal(A.status({ app: { open: 'nope' } }).open, 'auto');
 });

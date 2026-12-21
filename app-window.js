@@ -61,6 +61,22 @@ function setLogin(on, open, platform = process.platform) {
 }
 
 // ---------------------------------------------------------------- the window
+// Is this shortcut / .app really the browser's installed app? (Not, say, your own “Cheevo Studio” shortcut to
+// start.bat — opening that would start the app again, which opens it again… a stream of terminal windows.)
+function isBrowserApp(file) {
+  try {
+    if (/\.lnk$/i.test(file)) {
+      const b = fs.readFileSync(file), t = b.toString('latin1') + '\n' + b.toString('utf16le');
+      if (/start\.bat|start\.sh|launcher\.js|server\.js|node\.exe|cmd\.exe|powershell|wscript|\.vbs/i.test(t)) return false;
+      return /--app-id=|chrome_proxy\.exe|msedge_proxy\.exe|brave_proxy\.exe|chrome\.exe|msedge\.exe|brave\.exe/i.test(t);
+    }
+    if (/\.app$/i.test(file)) {
+      const t = fs.readFileSync(path.join(file, 'Contents', 'Info.plist')).toString('latin1');
+      return /app_mode_loader|CrAppModeShortcutID|com\.google\.Chrome\.app\.|com\.microsoft\.edgemac\.app\.|com\.brave\.Browser\.app\.|org\.chromium\.Chromium\.app\.|com\.apple\.Safari\.WebApp|WebApp/i.test(t);
+    }
+  } catch (e) { return false; }
+  return true;
+}
 // The browser's installed app (its shortcut / .app), if you installed Cheevo Studio.
 function installedApp(platform = process.platform) {
   const names = [NAME, `${NAME} (localhost)`];
@@ -69,7 +85,7 @@ function installedApp(platform = process.platform) {
     for (const r of roots) {
       const found = (function walk(d, depth) {
         let list = []; try { list = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return null; }
-        for (const e of list) if (e.isFile() && names.some(n => e.name.toLowerCase() === (n + '.lnk').toLowerCase())) return path.join(d, e.name);
+        for (const e of list) if (e.isFile() && names.some(n => e.name.toLowerCase() === (n + '.lnk').toLowerCase()) && isBrowserApp(path.join(d, e.name))) return path.join(d, e.name);
         if (depth < 2) for (const e of list) if (e.isDirectory() && !/^startup$/i.test(e.name)) { const f = walk(path.join(d, e.name), depth + 1); if (f) return f; }
         return null;
       })(r, 0);
@@ -79,7 +95,7 @@ function installedApp(platform = process.platform) {
   }
   if (platform === 'darwin') {
     const dirs = ['Chrome Apps.localized', 'Edge Apps.localized', 'Brave Apps.localized', 'Chromium Apps.localized', ''].map(d => path.join(home(), 'Applications', d));
-    for (const d of dirs) for (const n of names) { const f = path.join(d, n + '.app'); if (exists(f)) return f; }
+    for (const d of dirs) for (const n of names) { const f = path.join(d, n + '.app'); if (exists(f) && isBrowserApp(f)) return f; }
     return null;
   }
   const d = path.join(home(), '.local', 'share', 'applications');
@@ -124,4 +140,4 @@ function status(cfg) {
   return { name: NAME, platform: process.platform, open: MODES.includes(a.open) ? a.open : 'auto', login: loginStatus(), installed: !!installedApp(), appBrowser: !!appBrowser() };
 }
 
-module.exports = { NAME, MODES, loginFile, loginContent, loginStatus, setLogin, installedApp, appBrowser, plan, openWindow, status };
+module.exports = { isBrowserApp, NAME, MODES, loginFile, loginContent, loginStatus, setLogin, installedApp, appBrowser, plan, openWindow, status };

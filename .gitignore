@@ -16,3 +16,4 @@ tools/
 map-cache/
 media/maps/
 library-maps.json
+.last-open
