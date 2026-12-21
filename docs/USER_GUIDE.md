@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.18. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.19. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -317,6 +317,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.19** — 🖥️ Fixed: “Open the app window now” opened the browser hidden on Windows, so no window appeared. It now shows up.
 - **1.35.18** — 🖥️ Fixed: “Open the app window now” (and start.bat) could open terminal windows over and over instead of the app — it mistook your own “Cheevo Studio” shortcut (to start.bat) for the installed app window. Only the browser's real app shortcut is used now, and the window is never opened twice within 20 seconds.
 - **1.35.17** — 🖥️ App window: Cheevo Studio can now run in its own window with its own icon on your taskbar / Dock (Windows and Mac). New Setup card “🖥️ App window”: install it as an app from Edge or Chrome (Safari on a Mac: Add to Dock) — no download, no security warnings — then start.bat / start.sh opens that window instead of a browser tab. Optional “Start Cheevo Studio when I log in”. If the window opens while Cheevo Studio isn't running, it says so and opens by itself once it starts. New app icon. Automatic updates also look again every 6 hours while the app is left running, never mid-stream.
 - **1.35.16** — 📦 Import everything: a new “📦 Import everything…” button next to Import settings brings in all of a backup at once — every part of your settings, the media files in it and (in your own full backups) the sign-ins — after one confirmation. The import preview has an “📦 Import everything” button too. If you pick a settings-only .json, it tells you there's no media in that file and how to make one that has it (“Include my media files” or “📦 Back up everything”).

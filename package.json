@@ -1,6 +1,6 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.18",
+  "version": "1.35.19",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.19": "\ud83d\udda5\ufe0f Fixed: \u201cOpen the app window now\u201d opened the browser hidden on Windows, so no window appeared. It now shows up.",
     "1.35.18": "\ud83d\udda5\ufe0f Fixed: \u201cOpen the app window now\u201d (and start.bat) could open terminal windows over and over instead of the app \u2014 it mistook your own \u201cCheevo Studio\u201d shortcut (to start.bat) for the installed app window. Only the browser's real app shortcut is used now, and the window is never opened twice within 20 seconds.",
     "1.35.17": "\ud83d\udda5\ufe0f App window: Cheevo Studio can now run in its own window with its own icon on your taskbar / Dock (Windows and Mac). New Setup card \u201c\ud83d\udda5\ufe0f App window\u201d: install it as an app from Edge or Chrome (Safari on a Mac: Add to Dock) \u2014 no download, no security warnings \u2014 then start.bat / start.sh opens that window instead of a browser tab. Optional \u201cStart Cheevo Studio when I log in\u201d. If the window opens while Cheevo Studio isn't running, it says so and opens by itself once it starts. New app icon. Automatic updates also look again every 6 hours while the app is left running, never mid-stream.",
     "1.35.16": "\ud83d\udce6 Import everything: a new \u201c\ud83d\udce6 Import everything\u2026\u201d button next to Import settings brings in all of a backup at once \u2014 every part of your settings, the media files in it and (in your own full backups) the sign-ins \u2014 after one confirmation. The import preview has an \u201c\ud83d\udce6 Import everything\u201d button too. If you pick a settings-only .json, it tells you there's no media in that file and how to make one that has it (\u201cInclude my media files\u201d or \u201c\ud83d\udce6 Back up everything\u201d).",

@@ -972,7 +972,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
       if (req.method === 'GET' && p === '/api/prestream') return sendJson(res, 200, prestreamState());
-      if (req.method === 'GET' && p === '/api/app') return sendJson(res, 200, AppWindow.status(config)); // 🖥️ (changes: POST, below)
+      if (req.method === 'GET' && p === '/api/app') return sendJson(res, 200, Object.assign(AppWindow.status(config), url.searchParams.get('plan') ? { plan: AppWindow.plan(`http://localhost:${PORT}`, url.searchParams.get('plan')) } : {})); // 🖥️ (changes: POST, below; ?plan=auto|window: what opening would run)
       if (req.method === 'GET' && p === '/api/backup/media-size') return sendJson(res, 200, { count: mediaFiles(MEDIA).length, bytes: mediaSize(MEDIA) });
       if (req.method === 'GET' && p === '/api/backup') { // settings only, never passwords or keys
         if (url.searchParams.get('media') === '1') return backupMedia.send(res, exportSettings(), 'cheevo-studio-backup'); // settings + the media folder in one zip

@@ -113,7 +113,9 @@ function appBrowser(platform = process.platform) {
   for (const b of ['google-chrome', 'microsoft-edge', 'chromium', 'chromium-browser', 'brave-browser']) for (const d of (process.env.PATH || '').split(':')) if (d && exists(path.join(d, b))) return path.join(d, b);
   return null;
 }
-function run(cmd, args) { try { const c = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }); c.on('error', () => {}); c.unref(); return true; } catch (e) { return false; } }
+// (No windowsHide here: on Windows that asks the program to start hidden — and the browser obeys, so no window
+// appeared. A browser is a windowed program, so no console window opens either.)
+function run(cmd, args) { try { const c = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: false }); c.on('error', () => {}); c.unref(); return true; } catch (e) { return false; } }
 // How a window gets opened, for mode: auto (the installed app, else a browser tab) / window (app-style) / browser / none.
 function plan(url, mode, platform = process.platform) {
   mode = MODES.includes(mode) ? mode : 'auto';
