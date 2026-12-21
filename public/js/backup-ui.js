@@ -35,10 +35,11 @@
         ${p.skipped && p.skipped.length ? `<p class="hint">Not used by this app, so left out: ${p.skipped.map(esc).join(', ')}.</p>` : ''}
         <p class="hint bk-safe ${keepLocal ? '' : 'warn'}">🔒 ${keepLocal ? `Passwords, keys and sign-ins on this PC stay exactly as they are${p.kept.length ? ` (and so do the account names that go with them: ${p.kept.map(esc).join(', ')})` : ''}.` : '<b>The sign-ins in this file will replace this PC’s.</b>'}</p>
         ${p.secrets ? `<label class="check"><input type="checkbox" class="bk-usesec" ${keepLocal ? '' : 'checked'}> Also use the sign-ins saved in this file (replaces this PC’s — only for your own backups)</label>` : ''}
-        <div class="row"><button class="primary sm bk-go">📂 Import the ticked parts</button><button class="sm bk-cancel">Cancel</button></div></div>`;
+        <div class="row"><button class="primary sm bk-go">📂 Import the ticked parts</button><button class="sm bk-all" title="Tick every part (and the media) and import">📦 Import everything</button><button class="sm bk-cancel">Cancel</button></div></div>`;
       const sec = $('.bk-usesec', box); if (sec) sec.onchange = () => { keepLocal = !sec.checked; show(); };
       const mc = $('.bk-media', box); if (mc) mc.onchange = () => { useMedia = mc.checked; };
       $('.bk-cancel', box).onclick = () => { box.innerHTML = ''; src = null; if (opts.onCancel) opts.onCancel(); };
+      $('.bk-all', box).onclick = () => { $$('input[data-g]:not(:disabled)', box).forEach(i => { i.checked = true; }); if (mc && !mc.disabled) mc.checked = true; $('.bk-go', box).click(); };
       $('.bk-go', box).onclick = async e => {
         const parts = $$('input[data-g]', box).filter(i => i.checked).map(i => i.dataset.g);
         const withMedia = mc ? mc.checked : !!media; // no media row: just the small extras (e.g. the map list)
@@ -58,7 +59,29 @@
         catch (er) { UI().toast(er.message); e.target.disabled = false; }
       };
     }
-    return { open };
+    // 📦 Import everything: every part that differs, the media and (for your own full backups) the sign-ins — one question.
+    async function all(s, m) {
+      src = s; media = m && m.mediaToken ? m : null; keepLocal = !(s.backup && s.backup.secrets);
+      if (s.backup && (s.backup.app !== 'cheevo-studio' || !s.backup.config)) { UI().toast('That file isn’t a Stream Station settings file.'); return; }
+      let p; try { p = await post('/api/restore', Object.assign({ preview: true, keepLocal }, src)); } catch (e) { UI().toast(e.message); return; }
+      const parts = p.groups.filter(g => g.changes || g.signIns).map(g => g.id), M = media && media.media;
+      const mediaN = M ? M.added + M.replaced : 0;
+      const bits = [parts.length ? `${parts.length} part${parts.length === 1 ? '' : 's'} of your settings` : '', mediaN ? `${mediaN} media file${mediaN === 1 ? '' : 's'}` : '', !keepLocal ? 'the sign-ins saved in it' : ''].filter(Boolean);
+      if (!media) {
+        const go = await UI().ask(`This file has your settings only — no media files in it. To bring media too, make the file with “Include my media files” ticked (a .zip) or with “📦 Back up everything”. ${parts.length ? 'Import its settings now?' : 'Its settings are already the same as yours.'}`, parts.length ? 'Import settings' : 'OK');
+        if (!go || !parts.length) return;
+      } else if (!bits.length) { UI().toast(`Everything in this backup is already here${M && M.same ? ` (${M.same} media file${M.same === 1 ? '' : 's'} the same)` : ''}.`); return; }
+      else if (!await UI().ask(`Import everything from this backup? That's ${bits.join(', ')}${M && M.same ? ` (${M.same} media file${M.same === 1 ? ' is' : 's are'} already here)` : ''}. A safety copy of your current settings is saved first, and any media file of yours that gets replaced is kept in the backups folder.`, 'Import everything')) return;
+      box.innerHTML = `<p class="hint">Importing${mediaN ? ` (copying ${mediaN} media file${mediaN === 1 ? '' : 's'})` : ''}…</p>`;
+      try {
+        const r = await post('/api/restore', Object.assign({ parts, keepLocal }, src, media ? { mediaToken: media.mediaToken } : {}));
+        const got = r.media ? r.media.added + r.media.replaced : 0, mm = got ? ` and ${got} media file${got === 1 ? '' : 's'}` : '';
+        if (r.restart === 'auto') { UI().toast(`Imported everything (${r.restored.length} part${r.restored.length === 1 ? '' : 's'}${mm}). Restarting Stream Station to connect your accounts…`); waitThenReload(); }
+        else if (r.restart === 'manual') box.innerHTML = `<p class="tw-warn">✓ Imported everything${mm}. <b>Close and start Stream Station again</b> (start.bat) so your accounts connect.</p>`;
+        else { UI().toast(`Imported everything (${r.restored.length} part${r.restored.length === 1 ? '' : 's'}${mm}). Reloading…`); setTimeout(() => location.reload(), 1200); }
+      } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    }
+    return { open, all };
   }
   // The app restarts after an import with sign-ins: wait until it answers again, then reload the page.
   function waitThenReload() {
@@ -68,19 +91,19 @@
   }
   // Reads a picked file and opens the preview.
   // A .zip (settings + media) goes to the app first, which keeps the media aside until you confirm.
-  async function readFile(f, imp) {
+  async function readFile(f, imp, everything) {
     const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
     if (/\.zip$/i.test(f.name) || (head[0] === 0x50 && head[1] === 0x4b)) {
       UI().toast(`Reading ${f.name}…`);
       try {
         const r = await fetch('/api/restore/upload', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: f });
         const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || r.statusText);
-        imp.open({ backup: j.backup }, j);
+        (everything ? imp.all : imp.open)({ backup: j.backup }, j);
       } catch (e) { UI().toast(e.message); }
       return;
     }
     let b; try { b = JSON.parse(await f.text()); } catch (e) { UI().toast('That file isn’t a settings file (not JSON or a backup .zip).'); return; }
-    imp.open({ backup: b });
+    (everything ? imp.all : imp.open)({ backup: b });
   }
   // “Include my media files” with the folder's size, for both export buttons.
   function mediaCheck(cls) {
@@ -95,15 +118,17 @@
     const bot = !!(UI().config && UI().config.bot); // the tracker-only edition has no chatbot
     c.innerHTML = `<h2>💾 Export settings / 📂 Import settings</h2>
       <p class="hint">Moving to a new PC, or helping another streamer set up? <b>Export</b> saves all your settings — alert styles, overlays, themes${bot ? ', Twitch alerts, chat, chatbot and chat games' : ''} — to one file. <b>Passwords, keys and sign-ins are never in it</b>, so it’s safe to share. On the other PC, press <b>Import</b>, pick the file, check what changes and confirm. Tick <b>Include my media files</b> to save a .zip that also holds your videos, sounds and images — importing that .zip puts them back.</p>
-      <div class="row wrap"><button class="primary bk-export">💾 Export settings</button>${bot ? '<button class="bk-full" title="Sign-ins, chatbot viewer data and media included — import it on the new PC and everything connects by itself">📦 Back up everything (move to a new PC)</button>' : ''}<button class="bk-import">📂 Import settings…</button><input type="file" accept=".json,.zip,application/json,application/zip" hidden></div><div class="bk-mrow"></div>
+      <div class="row wrap"><button class="primary bk-export">💾 Export settings</button>${bot ? '<button class="bk-full" title="Sign-ins, chatbot viewer data and media included — import it on the new PC and everything connects by itself">📦 Back up everything (move to a new PC)</button>' : ''}<button class="bk-import" title="Pick a file, see what would change and tick the parts you want">📂 Import settings…</button><button class="bk-importall" title="Settings, media files and (in your own full backups) sign-ins — all of it, in one go">📦 Import everything…</button><input type="file" accept=".json,.zip,application/json,application/zip" hidden></div><div class="bk-mrow"></div>
       ${bot ? '<label class="check" style="margin-top:8px"><input type="checkbox" class="bk-bot"> Also include chatbot viewer data (loyalty points, watch hours, quotes, counters) — for moving your own channel, not for sharing</label>' : ''}
       <div class="bk-box"></div>`;
     const imp = importer($('.bk-box', c), { where: bot ? 'Extras tab → Automatic backups' : 'in the backups folder next to the app' }), fileIn = $('input[type=file]', c);
     $('.bk-mrow', c).appendChild(mediaCheck('bk-withmedia'));
     $('.bk-export', c).onclick = () => { const q = [$('.bk-bot', c) && $('.bk-bot', c).checked ? '' : 'bot=0', $('.bk-withmedia', c).checked ? 'media=1' : ''].filter(Boolean).join('&'); location.href = '/api/backup' + (q ? '?' + q : ''); };
     const full = $('.bk-full', c); if (full) full.onclick = async () => { if (await UI().ask('This file includes your sign-ins (Twitch, YouTube, Kick, RetroAchievements key, OBS, AI keys…), your chatbot viewer data and your media. Import it on the new PC and everything is connected the way it is now. Keep it private — never share it.', 'Download')) location.href = '/api/backup?full=1'; };
-    $('.bk-import', c).onclick = () => { fileIn.value = ''; fileIn.click(); };
-    fileIn.onchange = () => { if (fileIn.files[0]) readFile(fileIn.files[0], imp); };
+    let everything = false;
+    $('.bk-import', c).onclick = () => { everything = false; fileIn.value = ''; fileIn.click(); };
+    $('.bk-importall', c).onclick = () => { everything = true; fileIn.value = ''; fileIn.click(); };
+    fileIn.onchange = () => { if (fileIn.files[0]) readFile(fileIn.files[0], imp, everything); };
   }
   (function wait() { if (!UI() || !UI().config) return setTimeout(wait, 200); build(); })();
   window.BackupUI = { importer, readFile, mediaCheck };

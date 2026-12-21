@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.15. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.16. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -249,7 +249,7 @@ a game beaten, the game-switch animation on your data overlays and an achievemen
 never your RetroAchievements key or GitHub token, so it's safe to share. **📂 Import settings…** shows what would change,
 part by part, lets you untick parts, asks before applying, and saves a safety copy in the `backups` folder first.
 Your key and RetroAchievements username on this PC stay as they are. Backups from the full edition of the app import too
-(settings this edition doesn't have are skipped). Tick **Include my media files** (on by default) and the export is a **.zip** with your settings *and* everything in the `media` folder — videos, sounds, images and animations. Import that .zip the same way: the preview adds a **🎞 Media files** line (how many are new or different) that you can untick. Files you already have that the backup would replace are kept in `backups/media-before-import-…` first.
+(settings this edition doesn't have are skipped). Tick **Include my media files** (on by default) and the export is a **.zip** with your settings *and* everything in the `media` folder — videos, sounds, images and animations. Import that .zip the same way: the preview adds a **🎞 Media files** line (how many are new or different) that you can untick. Files you already have that the backup would replace are kept in `backups/media-before-import-…` first. **📦 Import everything…** does it all in one go: you pick the file, confirm once, and every part of the settings, the media files and (in your own full backups) the sign-ins come in. A settings-only .json has no media in it, so make the file with **Include my media files** ticked (or **📦 Back up everything**) when you want the media too.
 
 ### 🎯 Achievement hunt
 
@@ -316,6 +316,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.16** — 📦 Import everything: a new “📦 Import everything…” button next to Import settings brings in all of a backup at once — every part of your settings, the media files in it and (in your own full backups) the sign-ins — after one confirmation. The import preview has an “📦 Import everything” button too. If you pick a settings-only .json, it tells you there's no media in that file and how to make one that has it (“Include my media files” or “📦 Back up everything”).
 - **1.35.15** — ⚔️ Map: battles and menus no longer lose your spot. The app learns each game's battle (and menu) screens — after you come back to the same spot — and when one shows up again, the pin stays where you were (marked ⚔️) instead of hunting through other maps or hiding the map. Rich Presence saying you're in a battle counts too. 🗂️ The Map & guide settings are tidier: every section folds (remembered), a sticky bar has “🔎 Find a setting…” and “Jump to a section”, and the rarely-changed tracking options sit under “⚙️ Fine-tuning”.
 - **1.35.14** — 🎯 Map pin on your character, smarter: it learns what your character looks like in each game (and where the game keeps you on screen), so it picks you out from enemies. Waterfalls and other busy scenery are no longer mistaken for you, ladders and poles are ignored, the plain map is shown instead of its “(Enemies)” copy, the pin glides instead of hopping, and the character search runs off the page's main thread so the overlay doesn't stutter. New in 📍 You are here: “🎨 Forget my look in this game”.
 - **1.35.13** — 📍 Map: animated backgrounds no longer throw the search off — whatever animates or moves between two pictures (waterfalls, flowing water, flickering lights, characters) is left out of the comparison, since the map shows it differently. Mega Man 2's Bubble Man stage went from ~45% to ~73% matches (found instead of lost).
