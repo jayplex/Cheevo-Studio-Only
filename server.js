@@ -25,6 +25,7 @@ function spawnBackground(extraEnv) {
 
 const Defaults = require('./public/js/defaults.js');
 const { Updater } = require('./updater.js');
+const keyReveal = require('./key-reveal.js');
 const AppWindow = require('./app-window.js');
 const { LaunchBox, TYPES: LB_TYPES } = require('./launchbox.js');
 
@@ -972,7 +973,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/update') return sendJson(res, 200, Object.assign({}, updater.status, { notice: updateNotice }));
       if (req.method === 'GET' && p === '/api/launchbox') return sendJson(res, 200, lbStatus());
       if (req.method === 'GET' && p === '/api/prestream') return sendJson(res, 200, prestreamState());
-      if (req.method === 'GET' && p === '/api/app') return sendJson(res, 200, Object.assign(AppWindow.status(config), url.searchParams.get('plan') ? { plan: AppWindow.plan(`http://localhost:${PORT}`, url.searchParams.get('plan')) } : {})); // 🖥️ (changes: POST, below; ?plan=auto|window: what opening would run)
+      if (req.method === 'GET' && p === '/api/app') return sendJson(res, 200, Object.assign(AppWindow.status(config), url.searchParams.get('plan') ? { plan: AppWindow.plan(`http://localhost:${PORT}`, url.searchParams.get('plan'), process.platform, (config.app || {}).seen) } : {})); // 🖥️ (changes: POST, below; ?plan=auto|window: what opening would run)
       if (req.method === 'GET' && p === '/api/backup/media-size') return sendJson(res, 200, { count: mediaFiles(MEDIA).length, bytes: mediaSize(MEDIA) });
       if (req.method === 'GET' && p === '/api/backup') { // settings only, never passwords or keys
         if (url.searchParams.get('media') === '1') return backupMedia.send(res, exportSettings(), 'cheevo-studio-backup'); // settings + the media folder in one zip
@@ -1021,6 +1022,13 @@ const server = http.createServer(async (req, res) => {
         } catch (e) { return sendJson(res, 400, { error: e.message }); }
       }
       const body = JSON.parse((await readBody(req, 5 * 1024 * 1024)).toString() || '{}');
+      if (p === '/api/key/show') { // 👁 the eye button in the key boxes
+        if (!keyReveal.allowed(req)) return sendJson(res, 403, { error: 'Keys can only be shown on the computer this app runs on (open it at localhost)' });
+        const value = keyReveal.value(config, body.key, body.id); if (value === null) return sendJson(res, 400, { error: 'Unknown key' });
+        if (!body.sure && obs && obs.streaming) return sendJson(res, 200, { live: true });
+        res.setHeader('Cache-Control', 'no-store');
+        return sendJson(res, 200, { value: body.typed ? '' : value });
+      }
       if (p.startsWith('/api/map/')) { // 🗺️ map & guide
         const G = mapGuide, w = p.slice(9);
         try {
@@ -1104,8 +1112,10 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'POST') {
           const b = body || {};
           if (b.open && AppWindow.MODES.includes(b.open)) { config.app = Object.assign({}, config.app, { open: b.open }); saveConfig(); }
+          if (b.seen === 'chrome' || b.seen === 'edge') { if ((config.app || {}).seen !== b.seen) { config.app = Object.assign({}, config.app, { seen: b.seen }); saveConfig(); AppWindow.setupIconStart(config); } } // the installed window says hello
+          if (typeof b.iconStart === 'boolean') { config.app = Object.assign({}, config.app, { iconStart: b.iconStart }); saveConfig(); if (AppWindow.setupIconStart(config) !== b.iconStart) return sendJson(res, 500, { error: 'Windows didn’t accept the change' }); }
           if (b.login) { try { AppWindow.setLogin(!!b.login.on, !!b.login.open); } catch (e) { return sendJson(res, 500, { error: 'Couldn’t change the log-in item: ' + e.message }); } }
-          if (b.openNow) AppWindow.openWindow(`http://localhost:${PORT}`, b.openNow === 'window' ? 'window' : 'auto');
+          if (b.openNow) AppWindow.openWindow(`http://localhost:${PORT}`, b.openNow === 'window' ? 'window' : 'auto', (config.app || {}).seen);
         }
         return sendJson(res, 200, AppWindow.status(config));
       }
@@ -1296,4 +1306,5 @@ server.on('upgrade', (req, socket) => { try { wsAccept(req, socket); } catch (e)
 server.listen(PORT, HOST, () => {
   console.log(`\n  Cheevo Studio running → http://localhost:${PORT}\n  Overlays: http://localhost:${PORT}/overlay/<alerts|focus|hunt|goal|recent|list|user|game|progress|presence|media|map>\n`);
   if (config.autoStart && config.username && config.apiKey) tracker.start();
+  setTimeout(() => AppWindow.setupIconStart(config), 1500); // 🖥️ the app window's icon can start the app
 });

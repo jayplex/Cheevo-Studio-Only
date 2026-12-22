@@ -23,7 +23,7 @@
         { p: 'source', l: 'Voice', t: 'select', re: true, o: (full ? [['ai', 'The AI co-host’s voice (Chatbot → 🤖 AI co-host)']] : []).concat([['server', 'A voice server (Kokoro, Piper …)'], ['browser', 'Built-in browser voice (robotic)']]) },
         { p: 'engine', l: 'Voice server kind', t: 'select', show: o => o.source === 'server', o: [['openai', 'OpenAI-style (Kokoro-FastAPI, AllTalk …)'], ['piper', 'Piper HTTP server']] },
         { p: 'url', l: 'Voice server address', show: o => o.source === 'server', ph: 'http://192.168.1.194:8880' },
-        { p: 'apiKey', l: 'Voice server key (if any)', show: o => o.source === 'server' },
+        { p: 'apiKey', key: 'alertVoice.apiKey', l: 'Voice server key (if any)', show: o => o.source === 'server' },
         { p: 'model', l: 'Voice model', show: o => o.source === 'server' && o.engine === 'openai', ph: 'kokoro' },
         { p: 'voice', l: 'Voice', show: o => o.source === 'server', ph: 'af_heart' },
         { p: 'speed', l: 'Speed', t: 'number', min: 0.5, max: 2, step: 0.05, show: o => o.source !== 'ai' },

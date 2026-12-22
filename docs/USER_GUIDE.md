@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.20. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.21. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -63,9 +63,18 @@ The dot at the top right shows whether tracking is running and which game it's t
 - **Game images** — images come from RetroAchievements by default. If you use **LaunchBox**, point the app at your LaunchBox folder to use your own box art, 3D boxes, clear logos, carts, fanart and screenshots instead.
 - **Updates** — check for and install new versions (see [Updates](#updates-and-your-files)).
 - **🖥️ App window** — run Cheevo Studio in its own window with its own icon on the taskbar (Windows) or Dock (Mac). Install it from **Edge** (⋯ → Apps → *Install this site as an app*), **Chrome** (the install icon in the address bar) or **Safari** on a Mac (File → *Add to Dock*), or press **🖥️ Install** on the card. Then pin it. **When I start Cheevo Studio, open…** picks what `start.bat` / `start.sh` opens. **Start Cheevo Studio when I log in** starts it in the background when you log in, and can open its window too. If you open the window while Cheevo Studio isn't running, it says so and opens by itself once it starts.
+  - **Start Cheevo Studio when I open the app window** (Windows, on by default once it's installed) — open the taskbar or Start-menu icon and Cheevo Studio starts by itself, with a start-up screen until it's ready. No `start.bat` needed. The first time, the browser asks whether to open Cheevo Studio (it may call it *Windows Script Host*): tick **Always allow**, then choose **Open**. If you renamed or moved the folder, run `start.bat` there once so the icon knows the new place. On a Mac or Linux, use *Start when I log in* instead.
+  - Once you've opened the installed window, `start.bat` opens that and not a browser tab (unless you choose *a browser tab*).
 - **Stream labels** — text files (current game, points, progress…) that OBS *Text* sources can read.
 
 ---
+
+### 👁 Checking a key you entered
+
+Boxes where you type or paste a key or password (RetroAchievements, GitHub, OBS, voice server) show dots. Click the **eye** at the end of the box to see the key, and click it again to hide it. It also hides itself after 30 seconds. Looking at a key doesn't change it.
+
+- If you're live, the app asks first, because viewers would see the key if this window is on your stream.
+- Keys can only be shown on the computer the app runs on, opened at `localhost`.
 
 ## Themes tab
 
@@ -317,6 +326,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.21** — 👁 Every box where you enter a key or password now has an eye button: click it to see the key and check it's right, click again to hide it (it hides itself after 30 seconds). It warns you first if you're live, and keys can only be shown on the computer the app runs on. 🖥️ App window on Windows: opening its icon now starts Cheevo Studio by itself, behind a new start-up screen with the big logo — no start.bat needed (the browser asks once: tick Always allow, then Open). Once it's installed, start.bat opens the app window, never a browser tab.
 - **1.35.20** — 🖥️ Fixed: the installed app window couldn't be dragged — it hid its title bar. It now has a normal title bar again (if your installed window still has none, click the ˅ arrow at its top right to show it, or reinstall the app). When the title bar is hidden, you can drag the window by the app's top bar.
 - **1.35.19** — 🖥️ Fixed: “Open the app window now” opened the browser hidden on Windows, so no window appeared. It now shows up.
 - **1.35.18** — 🖥️ Fixed: “Open the app window now” (and start.bat) could open terminal windows over and over instead of the app — it mistook your own “Cheevo Studio” shortcut (to start.bat) for the installed app window. Only the browser's real app shortcut is used now, and the window is never opened twice within 20 seconds.

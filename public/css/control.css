@@ -359,3 +359,11 @@ button.sm, select.sm { padding: 5px 10px; font-size: 12.5px; }
   header { -webkit-app-region: drag; app-region: drag; padding-left: max(18px, env(titlebar-area-x, 0px)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); }
   header button, header a, header input, header select, header label, header nav, header .brand img { -webkit-app-region: no-drag; app-region: no-drag; }
 }
+
+/* 👁 key boxes: the eye that shows and hides a key (key-eye.js) */
+.key-box { position: relative; display: block; }
+.key-box > input { display: block; width: 100%; padding-right: 38px; }
+label > .key-box { margin-top: 4px; }
+.key-box > input::-ms-reveal { display: none; }
+.key-eye { position: absolute; right: 3px; top: 0; bottom: 0; margin: auto 0; height: 28px; width: 32px; padding: 0; display: grid; place-items: center; background: none; border: 0; box-shadow: none; color: var(--dim); cursor: pointer; border-radius: 6px; }
+.key-eye:hover, .key-eye[aria-pressed=true] { color: var(--text); background: rgba(127,127,127,.18); }

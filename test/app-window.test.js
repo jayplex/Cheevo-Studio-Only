@@ -41,3 +41,23 @@ test('opening: the installed app when there is one, else a tab — or nothing', 
   assert.deepEqual(A.plan('http://localhost:4747', 'auto', 'darwin'), { how: 'app', cmd: 'open', args: [app] });
   assert.equal(A.status({ app: { open: 'nope' } }).open, 'auto');
 });
+test('once the installed window has been used, start.bat never opens a browser tab', () => {
+  const pf = process.env.ProgramFiles; process.env.ProgramFiles = path.join(HOME, 'PF');
+  for (const f of ['Google\\Chrome\\Application\\chrome.exe', 'Microsoft\\Edge\\Application\\msedge.exe']) { const p = path.join(HOME, 'PF', f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, ''); }
+  const lnks = [path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Chrome Apps')]; for (const d of lnks) fs.rmSync(d, { recursive: true, force: true });
+  assert.equal(A.installedApp('win32'), null);
+  assert.equal(A.plan('http://localhost:4747', 'auto', 'win32').how, 'browser', 'not installed: a tab');
+  const c = A.plan('http://localhost:4747', 'auto', 'win32', 'chrome'); assert.equal(c.how, 'window'); assert.match(c.cmd, /chrome\.exe$/); assert.deepEqual(c.args, ['--app=http://localhost:4747']);
+  assert.match(A.plan('http://localhost:4747', 'auto', 'win32', 'edge').cmd, /msedge\.exe$/);
+  assert.equal(A.plan('http://localhost:4747', 'browser', 'win32', 'chrome').how, 'browser', 'a tab only if you chose that');
+  const pin = path.join(process.env.APPDATA, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar', A.NAME + ' (1).lnk');
+  fs.mkdirSync(path.dirname(pin), { recursive: true }); fs.writeFileSync(pin, Buffer.from('chrome_proxy.exe --app-id=abc', 'utf16le')); assert.equal(A.installedApp('win32'), pin); fs.unlinkSync(pin);
+  if (pf === undefined) delete process.env.ProgramFiles; else process.env.ProgramFiles = pf;
+});
+test('the app window’s icon can start the app (Windows): on once installed, can be turned off, takes nothing from the link', () => {
+  assert.equal(A.iconStarts({}, 'win32'), false); assert.equal(A.iconStarts({ app: { seen: 'edge' } }, 'win32'), true);
+  assert.equal(A.iconStarts({ app: { seen: 'edge', iconStart: false } }, 'win32'), false); assert.equal(A.iconStarts({ app: { seen: 'edge' } }, 'darwin'), false);
+  const e = A.schemeEntries('E:\\My Apps\\x\\.app-start.vbs', 'C:\\Windows'), cmd = e[e.length - 1];
+  assert.ok(e.every(x => x[0].startsWith('HKCU\\Software\\Classes\\' + A.SCHEME)), 'only this user, only its own key');
+  assert.equal(cmd[0], `HKCU\\Software\\Classes\\${A.SCHEME}\\shell\\open\\command`); assert.equal(cmd[2], '"C:\\Windows\\System32\\wscript.exe" "E:\\My Apps\\x\\.app-start.vbs"'); assert.ok(!/%1/.test(cmd[2]));
+});

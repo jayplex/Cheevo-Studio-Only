@@ -1,12 +1,12 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.20",
+  "version": "1.35.21",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "mock": "node test/mock-ra.js",
-    "test": "node --test test/app-window.test.js test/map-player.test.js test/map-look.test.js test/backup-media.test.js test/map-locate.test.js test/map-follow.test.js test/map-library.test.js test/map-guide.test.js test/map-heat.test.js test/map-target.test.js test/map-stitch.test.js",
+    "test": "node --test test/key-reveal.test.js test/app-window.test.js test/map-player.test.js test/map-look.test.js test/backup-media.test.js test/map-locate.test.js test/map-follow.test.js test/map-library.test.js test/map-guide.test.js test/map-heat.test.js test/map-target.test.js test/map-stitch.test.js",
     "test:here": "python3 test/map_here_browser.py",
     "test:target": "python3 test/map_target_browser.py",
     "test:stitch": "python3 test/map_stitch_browser.py"
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.21": "\ud83d\udc41 Every box where you enter a key or password now has an eye button: click it to see the key and check it's right, click again to hide it (it hides itself after 30 seconds). It warns you first if you're live, and keys can only be shown on the computer the app runs on. \ud83d\udda5\ufe0f App window on Windows: opening its icon now starts Cheevo Studio by itself, behind a new start-up screen with the big logo \u2014 no start.bat needed (the browser asks once: tick Always allow, then Open). Once it's installed, start.bat opens the app window, never a browser tab.",
     "1.35.20": "\ud83d\udda5\ufe0f Fixed: the installed app window couldn't be dragged \u2014 it hid its title bar. It now has a normal title bar again (if your installed window still has none, click the \u02c5 arrow at its top right to show it, or reinstall the app). When the title bar is hidden, you can drag the window by the app's top bar.",
     "1.35.19": "\ud83d\udda5\ufe0f Fixed: \u201cOpen the app window now\u201d opened the browser hidden on Windows, so no window appeared. It now shows up.",
     "1.35.18": "\ud83d\udda5\ufe0f Fixed: \u201cOpen the app window now\u201d (and start.bat) could open terminal windows over and over instead of the app \u2014 it mistook your own \u201cCheevo Studio\u201d shortcut (to start.bat) for the installed app window. Only the browser's real app shortcut is used now, and the window is never opened twice within 20 seconds.",

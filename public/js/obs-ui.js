@@ -43,6 +43,7 @@
     c.appendChild(grid(O, [{ p: 'enabled', l: 'Connect to OBS', t: 'checkbox', full: true }, { p: 'host', l: 'Host (OBS on this PC: localhost)' }, { p: 'port', l: 'Port (OBS default 4455)', t: 'number', min: 1, max: 65535 }]));
     const pw = el('label', '', `Password (from OBS → Show Connect Info)<input type="password" autocomplete="off" placeholder="${O.hasPassword ? '•••••••• saved — type to change' : 'leave empty if authentication is off'}">`);
     $('input', pw).onchange = e => { O.password = e.target.value; O.hasPassword = !!e.target.value; save(); };
+    window.KeyEye.attach($('input', pw), 'obs.password');
     $('.obs-grid', c).appendChild(pw);
     const s = el('div', 'obs-st'); c.appendChild(s); c._st = s;
     const r = el('div', 'row wrap');

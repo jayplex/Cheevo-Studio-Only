@@ -17,3 +17,4 @@ map-cache/
 media/maps/
 library-maps.json
 .last-open
+.app-start.vbs

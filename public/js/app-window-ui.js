@@ -11,11 +11,15 @@
   // The offline page for the installed window (shows “start Cheevo Studio” when it isn't running).
   if ('serviceWorker' in navigator && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) navigator.serviceWorker.register('/sw.js').catch(() => {});
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; draw(); });
-  addEventListener('appinstalled', () => { prompt = null; UI().toast && UI().toast('Installed — Cheevo Studio now has its own window and icon. Pin it to your taskbar / Dock.'); refresh(); });
+  addEventListener('appinstalled', () => { prompt = null; UI().toast && UI().toast('Installed — Cheevo Studio now has its own window and icon. Pin it to your taskbar / Dock.'); hello() || refresh(); });
 
+  // The installed window tells the app it's there (so start.bat opens it, not a browser tab), and remembers whether it can start the app.
+  try { sessionStorage.removeItem('cs-stopped'); } catch (e) { /* storage unavailable */ }
+  const remember = () => { try { const i = S && S.iconStart; if (i && i.on) localStorage.setItem('cs-icon-start', i.scheme); else if (S) localStorage.removeItem('cs-icon-start'); } catch (e) { /* storage unavailable */ } };
+  const hello = () => { if (/Chrome\//.test(navigator.userAgent)) return set({ seen: /Edg\//.test(navigator.userAgent) ? 'edge' : 'chrome' }); };
   let S = null;
-  async function refresh() { try { S = await fetch('/api/app').then(r => r.json()); } catch (e) { S = null; } draw(); }
-  async function set(body) { try { const r = await fetch('/api/app', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || r.statusText); S = j; draw(); return true; } catch (e) { UI().toast && UI().toast(e.message); return false; } }
+  async function refresh() { try { S = await fetch('/api/app').then(r => r.json()); } catch (e) { S = null; } remember(); draw(); }
+  async function set(body) { try { const r = await fetch('/api/app', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || r.statusText); S = j; remember(); draw(); return true; } catch (e) { UI().toast && UI().toast(e.message); return false; } }
 
   function how() {
     const ua = navigator.userAgent, mac = /Macintosh/.test(ua), edge = /Edg\//.test(ua), chrome = /Chrome\//.test(ua) && !edge, safari = /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua), firefox = /Firefox\//.test(ua);
@@ -44,6 +48,7 @@
             <option value="none"${S.open === 'none' ? ' selected' : ''}>nothing (it just runs)</option>
           </select></label>
         <div>
+          ${S.iconStart && S.iconStart.can && S.installed ? `<label class="check"><input type="checkbox" class="aw-icon" ${S.iconStart.on ? 'checked' : ''}> <b>Start Cheevo Studio when I open the app window</b></label><p class="hint" style="margin:0 0 8px">No start.bat needed. The first time, the browser asks whether to open it: tick <b>Always allow</b>, then <b>Open</b>.</p>` : ''}
           <label class="check"><input type="checkbox" class="aw-login" ${L.on ? 'checked' : ''}> <b>Start Cheevo Studio when I log in</b></label>
           <label class="check aw-sub"${L.on ? '' : ' style="display:none"'}><input type="checkbox" class="aw-loginopen" ${L.open ? 'checked' : ''}> …and open its window too</label>
           ${L.on && L.here === false ? '<p class="tw-warn">That log-in item starts a copy of Cheevo Studio in another folder — tick the box off and on to point it here.</p>' : ''}
@@ -55,7 +60,8 @@
     const lg = $('.aw-login', c), lo = $('.aw-loginopen', c);
     if (lg) lg.onchange = async () => { if (await set({ login: { on: lg.checked, open: lo && lo.checked } })) UI().toast && UI().toast(lg.checked ? 'Cheevo Studio will start when you log in' : 'Cheevo Studio won’t start by itself any more'); };
     if (lo) lo.onchange = () => set({ login: { on: true, open: lo.checked } });
+    const ic = $('.aw-icon', c); if (ic) ic.onchange = () => set({ iconStart: ic.checked });
     const t = $('.aw-try', c); if (t) t.onclick = () => set({ openNow: S && S.installed ? 'auto' : 'window' });
   }
-  (function wait() { if (!document.getElementById('appwin-card')) return setTimeout(wait, 200); draw(); refresh(); })();
+  (function wait() { if (!document.getElementById('appwin-card')) return setTimeout(wait, 200); draw(); refresh().then(() => { if (standalone()) hello(); }); })();
 })();

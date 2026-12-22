@@ -194,6 +194,7 @@
       const s = await api('/api/update/check', {}); $('#upd-token-state').textContent = s.error ? s.error : t ? `Token works — the newest version is ${s.latest}.` : 'Token removed.';
     } catch (er) { toast(er.message); }
   };
+  window.KeyEye.attach($('#cfg-apikey'), 'apiKey'); window.KeyEye.attach($('#upd-token'), 'updates.token');
   $('#btn-upd-token').onclick = () => { const v = $('#upd-token').value.trim(); if (!v || v.startsWith('••')) return toast('Paste a token first'); saveToken(v); };
   $('#btn-upd-token-clear').onclick = () => saveToken('');
   // Tell the person what just happened when this page comes back after an update.
@@ -212,10 +213,12 @@
   };
   function showStopped() {
     if (document.getElementById('stopped')) return;
+    try { sessionStorage.setItem('cs-stopped', '1'); } catch (e) { /* storage unavailable */ } // (so the app window doesn't start it straight away again)
     const st = document.createElement('div'); st.id = 'stopped'; // covers the page (the page itself stays, so nothing running in it breaks)
     st.style.cssText = 'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;text-align:center;padding:20px;background:var(--bg,#0f1118)';
     st.innerHTML = '<div><h2>Cheevo Studio is stopped</h2><p class="hint">Run <b>start.bat</b> to start it again — this page will come back by itself.</p></div>';
     document.body.appendChild(st);
+    try { const s = localStorage.getItem('cs-icon-start'); if (s) { const b = document.createElement('button'); b.className = 'primary'; b.textContent = '▶ Start it again'; b.onclick = () => { b.textContent = 'Starting…'; location.href = s + ':start'; }; st.firstChild.appendChild(b); } } catch (e) { /* storage unavailable */ }
     const again = setInterval(() => fetch('/api/state').then(r => { if (r.ok) { clearInterval(again); location.reload(); } }).catch(() => {}), 2000);
   }
 
@@ -307,6 +310,7 @@
       default: {
         wrap.innerHTML = `${esc(f.l)}<input type="text" value="${esc(val)}" placeholder="${esc(f.ph || '')}">`;
         $('input', wrap).oninput = e => set(e.target.value);
+        if (f.key) window.KeyEye.attach($('input', wrap), f.key); // 👁 a key or password: hidden, with an eye to check it
         return wrap;
       }
     }

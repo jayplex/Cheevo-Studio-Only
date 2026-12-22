@@ -2,20 +2,62 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cheevo Studio</title><link rel="icon" href="/icons/app-192.png"><meta name="theme-color" content="#0f2a2e">
 <style>
-  html,body{height:100%;margin:0;background:#0b1d24;color:#e8ebff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-  main{max-width:560px;margin:0 auto;padding:12vh 24px;text-align:center}
-  img{width:96px;height:96px;border-radius:22px;box-shadow:0 12px 40px #0008}
-  h1{font-size:1.5em;margin:18px 0 6px} p{color:#b7bde0} code{background:#ffffff14;padding:2px 6px;border-radius:6px;color:#fff}
-  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5a623;margin-right:6px;animation:p 1.2s infinite}
-  @keyframes p{50%{opacity:.25}} button{margin-top:14px;padding:9px 18px;border-radius:10px;border:0;background:#f5c542;color:#0f2a2e;font-weight:700;cursor:pointer}
+  :root{--bg:#071419;--bg2:#17565c;--glow:#3fe0c5;--glow2:#4aa8ff;--gold:#f5c542}
+  *{box-sizing:border-box} html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:#e8ebff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .sky,.sky i,.floor,.eq{position:fixed;pointer-events:none}
+  .sky{inset:0;background:radial-gradient(ellipse at 50% 36%,var(--bg2) 0,#0e3138 38%,var(--bg) 72%)}
+  .stars{inset:0;background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 78% 12%,#cfe6ff,transparent),radial-gradient(2px 2px at 88% 44%,#fff,transparent),radial-gradient(1.5px 1.5px at 25% 52%,#e6d0ff,transparent),radial-gradient(2px 2px at 40% 8%,#fff,transparent),radial-gradient(1.5px 1.5px at 62% 26%,#fff,transparent),radial-gradient(1.5px 1.5px at 6% 66%,#cfe6ff,transparent),radial-gradient(1.5px 1.5px at 94% 70%,#fff,transparent);background-size:520px 420px;animation:tw 4s ease-in-out infinite alternate}
+  /* neon grid floor */
+  .floor{left:-60%;right:-60%;bottom:-12vh;height:46vh;transform:perspective(420px) rotateX(62deg);transform-origin:50% 0;background-image:linear-gradient(#3fe0c566 2px,transparent 2px),linear-gradient(90deg,#4aa8ff55 2px,transparent 2px);background-size:64px 64px;-webkit-mask:linear-gradient(transparent,#000 60%);mask:linear-gradient(transparent,#000 60%)}
+  /* floating game bits */
+  .sky i{font:700 34px/1 system-ui;opacity:.5;animation:float 6s ease-in-out infinite;text-shadow:0 0 16px currentColor}
+  main{position:relative;height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:20px 24px 11vh;text-align:center}
+  .logo{position:relative;flex:none;width:min(62vh,78vw,540px);aspect-ratio:1;display:grid;place-items:center;margin:0 0 6px}
+  .logo img{position:relative;width:84%;height:84%;object-fit:contain;border-radius:22%;filter:drop-shadow(0 0 34px #3fe0c588) drop-shadow(0 18px 26px #0009)}
+  .logo::before{content:"";position:absolute;inset:9%;border-radius:50%;background:radial-gradient(circle,#3fe0c544,#4aa8ff22 55%,transparent 70%)}
+  .ring{position:absolute;inset:2%;border-radius:50%;opacity:.35;background:conic-gradient(from 0deg,transparent 0 12%,var(--glow) 34%,transparent 46% 60%,var(--glow2) 84%,transparent 96%);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
+  .go .ring{opacity:1;animation:spin 2.2s linear infinite} .go .logo img{animation:breathe 2.4s ease-in-out infinite}
+  h1{font-size:clamp(1.5em,4.4vh,2.3em);margin:0;letter-spacing:.01em;text-shadow:0 0 24px #3fe0c588} p{color:#c3c9ec;margin:4px 0;max-width:470px} b{color:#fff} code{background:#ffffff1c;padding:2px 6px;border-radius:6px;color:#fff}
+  .bar{flex:none;display:none;width:min(320px,70vw);height:12px;margin:12px 0 4px;border-radius:7px;background:#ffffff1a;overflow:hidden;border:1px solid #ffffff22} .go .bar{display:block}
+  .bar::after{content:"";display:block;height:100%;width:40%;border-radius:7px;background:repeating-linear-gradient(90deg,var(--glow) 0 12px,transparent 12px 16px);animation:slide 1.5s ease-in-out infinite alternate}
+  .eq{left:0;right:0;bottom:0;height:9vh;display:flex;align-items:flex-end;justify-content:center;gap:7px;opacity:.55} .eq u{width:14px;height:22%;border-radius:4px 4px 0 0;background:linear-gradient(var(--glow),var(--glow2));transform-origin:50% 100%} .eq u{animation:eq 1.1s ease-in-out infinite alternate;animation-play-state:paused} .go .eq u{animation-play-state:running}
+  button{margin-top:12px;padding:11px 24px;border-radius:10px;border:0;background:var(--gold);color:#0f2a2e;font:inherit;font-weight:700;cursor:pointer}
+  [hidden]{display:none!important}
+  @keyframes spin{to{transform:rotate(1turn)}} @keyframes breathe{50%{transform:translateY(-6px) scale(1.025)}} @keyframes tw{to{opacity:.45}} @keyframes float{50%{transform:translateY(-16px) rotate(8deg)}} @keyframes slide{to{transform:translateX(150%)}} @keyframes eq{to{transform:scaleY(4)}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head>
-<body><main>
-  <img src="/icons/app-192.png" alt="">
-  <h1>Cheevo Studio isn’t running</h1>
-  <p>Start it with <code>start.bat</code> (Windows) or <code>start.sh</code> (Mac / Linux) in the Cheevo Studio folder. This window opens it by itself once it’s running.</p>
-  <p>Tip: in Cheevo Studio, <b>Setup → 🖥️ App window</b> has <b>Start Cheevo Studio when I log in</b>, so it’s always ready.</p>
-  <p><span class="dot"></span>Waiting for Cheevo Studio…</p>
-  <button onclick="location.reload()">Try again</button>
+<body>
+<div class="sky"><i class="stars"></i>
+  <i style="left:11%;top:24%;color:#ff6fae">✕</i><i style="left:17%;top:58%;color:#58e6a9;animation-delay:-2s">▲</i><i style="right:12%;top:20%;color:#ffd257;animation-delay:-3s">★</i><i style="right:17%;top:56%;color:#6fc3ff;animation-delay:-1s">●</i><i style="left:26%;top:10%;color:#c08bff;animation-delay:-4s">◆</i><i style="right:27%;top:8%;color:#ff9d5c;animation-delay:-5s">■</i>
+</div><div class="floor"></div>
+<main>
+  <div class="logo"><span class="ring"></span><img src="/icons/app-512.png" alt="Cheevo Studio logo"></div>
+  <h1 id="t">Cheevo Studio</h1>
+  <p id="s" role="status">Isn’t running yet.</p>
+  <div class="bar"></div>
+  <p id="ask" hidden>If a box asks to open Cheevo Studio, tick <b>Always allow</b> and choose <b>Open</b>.</p>
+  <p id="bat" hidden>Start it with <code>start.bat</code> (Windows) or <code>start.sh</code> (Mac / Linux) in the Cheevo Studio folder. This window opens it by itself once it’s running.</p>
+  <button id="b" hidden>▶ Start Cheevo Studio</button>
 </main>
-<script>setInterval(()=>fetch('/api/update',{cache:'no-store'}).then(r=>{if(r.ok)location.replace('/')}).catch(()=>{}),2500)</script>
+<div class="eq" id="eq"></div>
+<script>
+(function () {
+  document.getElementById('eq').innerHTML = Array.from({ length: 34 }, (_, i) => `<u style="height:${8 + (i * 37) % 17}%;animation-delay:-${(i * 0.37) % 2.2}s"></u>`).join('');
+  const $ = i => document.getElementById(i), get = (s, k) => { try { return s().getItem(k); } catch (e) { return null; } };
+  const L = () => localStorage, S = () => sessionStorage;
+  const scheme = get(L, 'cs-icon-start'), known = get(L, 'cs-icon-worked'), stopped = get(S, 'cs-stopped');
+  const inApp = matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
+  let late, asked = false, t0 = 0;
+  function say(t, s, go) { $('t').textContent = t; $('s').textContent = s; document.body.classList.toggle('go', go); }
+  function start() {
+    asked = true; t0 = Date.now(); say('Starting Cheevo Studio…', 'Getting everything ready.', true);
+    $('b').hidden = $('bat').hidden = true; $('ask').hidden = !!known;
+    location.href = scheme + ':start';
+    clearTimeout(late); late = setTimeout(() => { say('Still waiting…', 'Cheevo Studio hasn’t answered yet.', true); $('ask').hidden = $('b').hidden = $('bat').hidden = false; $('b').textContent = '▶ Try again'; }, 15000);
+  }
+  if (scheme) { $('b').onclick = start; if (inApp && !stopped) start(); else { say('Cheevo Studio isn’t running', 'Start it when you’re ready.', false); $('b').hidden = false; } }
+  else { say('Cheevo Studio isn’t running', 'Waiting for it to start…', false); $('bat').hidden = false; }
+  setInterval(() => fetch('/api/update', { cache: 'no-store' }).then(r => { if (!r.ok || Date.now() - t0 < 1800) return; if (asked) try { localStorage.setItem('cs-icon-worked', '1'); } catch (e) { /* storage unavailable */ } location.replace('/'); }).catch(() => {}), 1000);
+})();
+</script>
 </body></html>
