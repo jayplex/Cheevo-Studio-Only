@@ -1008,7 +1008,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/restore') { // { backup, preview } → what would change; { backup, parts } → bring those parts in
         try {
           const b = JSON.parse((await readBody(req, 50 * 1024 * 1024)).toString() || '{}');
-          if (b.preview) return sendJson(res, 200, SB.preview(config, b.backup, { keepLocal: b.keepLocal !== false, defaults: Defaults.config() }));
+          if (b.preview) return sendJson(res, 200, Object.assign(SB.preview(config, b.backup, { keepLocal: b.keepLocal !== false, defaults: Defaults.config() }), { missingMedia: SB.missingMedia(b.backup.config, n => fs.existsSync(path.join(MEDIA, path.basename(n)))) }));
           const media = b.mediaToken ? backupMedia.apply(b.mediaToken) : null;
           if (Array.isArray(b.parts) && !b.parts.length && media) return sendJson(res, 200, { ok: true, restored: [], media });
           safetyCopy();

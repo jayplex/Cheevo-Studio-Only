@@ -43,7 +43,7 @@ const GROUPS = [
   ['account', '👤 RetroAchievements username', ['username', 'apiKey']],
   ['tracking', '🎯 Tracking options (check interval, hardcore only, auto-start, bonus sets, focus)', ['pollSeconds', 'hardcoreOnly', 'autoStart', 'trackSubsets', 'focusId']],
   ['alerts', '🔔 Alert styles & alert canvas', ['alerts']],
-  ['overlays', '🖼 Overlay settings', ['overlays', 'overlayFx']],
+  ['overlays', '🖼 Overlay settings', ['overlays', 'overlayFx', 'overlayAll']],
   ['theme', '🎨 Theme', ['theme']],
   ['twitch', '🟣 Twitch alerts, rewards & donations', ['twitch', 'streamelements']],
   ['chat', '💬 Chat & chat overlay', ['chat']],
@@ -71,14 +71,23 @@ function diff(a, b, pre, out) {
   out.n++; if (out.ex.length < 4) out.ex.push(pre); return out;
 }
 
-// The incoming config as it would be applied: secrets out when this PC's sign-ins are kept.
-const incoming = (b, keepLocal) => keepLocal ? stripSecrets(b.config) : clone(b.config);
+// The incoming config as it would be applied: secrets out when this PC's sign-ins are kept. The app window's own
+// settings (how it's installed on this PC) never travel.
+const incoming = (b, keepLocal) => { const c = keepLocal ? stripSecrets(b.config) : clone(b.config); delete c.app; return c; };
+// Settings the app only writes once they're used, so they aren't in the defaults: known all the same.
+const KNOWN = ['overlayAll'];
+const allowedKeys = (cur, opts) => new Set([...Object.keys(opts.defaults || {}), ...Object.keys(cur), ...KNOWN]);
+// Media files the settings in a backup use that aren't in this PC's media folder (settings-only exports don't bring them).
+function missingMedia(config, exists) {
+  const urls = new Set(JSON.stringify(config || {}).match(/\/media\/[^"?#\\]+/g) || []);
+  return [...urls].map(u => { try { return decodeURIComponent(u.slice(7)); } catch (e) { return u.slice(7); } }).filter(n => !exists(n));
+}
 function check(b) { if (!b || b.app !== 'cheevo-studio' || !b.config || typeof b.config !== 'object') throw new Error('That file isn’t a Stream Station settings file.'); }
 
 // Preview: per group, how many settings an import would change. cur = this PC's config.
 function preview(cur, b, opts) {
   check(b); opts = opts || {};
-  const keepLocal = opts.keepLocal !== false, inc = incoming(b, keepLocal), allowed = new Set([...Object.keys(opts.defaults || {}), ...Object.keys(cur)]);
+  const keepLocal = opts.keepLocal !== false, inc = incoming(b, keepLocal), allowed = allowedKeys(cur, opts);
   const after = applied(cur, inc, null, keepLocal, allowed);
   const groups = groupsFor(Object.keys(inc), allowed).map(g => {
     const d = { n: 0, ex: [] }; for (const k of g.keys) diff(stripSecrets({ [k]: cur[k] })[k], stripSecrets({ [k]: after[k] })[k], k, d);
@@ -101,7 +110,7 @@ function applied(cur, inc, keys, keepLocal, allowed) {
 // top-level keys (null = everything). Returns the keys that were brought in.
 function restore(cur, b, parts, opts) {
   check(b); opts = opts || {};
-  const keepLocal = !!opts.keepLocal, inc = incoming(b, keepLocal), allowed = new Set([...Object.keys(opts.defaults || {}), ...Object.keys(cur)]);
+  const keepLocal = !!opts.keepLocal, inc = incoming(b, keepLocal), allowed = allowedKeys(cur, opts);
   const groups = groupsFor(Object.keys(inc), allowed);
   const keys = parts && parts.length ? [...new Set(parts.flatMap(p => { const g = groups.find(x => x.id === p); return g ? g.keys : p in inc && allowed.has(p) ? [p] : []; }))] : groups.flatMap(g => g.keys);
   const next = applied(cur, inc, keys, keepLocal, allowed);
@@ -109,4 +118,4 @@ function restore(cur, b, parts, opts) {
   return keys;
 }
 
-module.exports = { SECRET_PATHS, secretPaths, stripSecrets, keepSecrets, keepAccounts, groupsFor, preview, restore, GROUPS };
+module.exports = { SECRET_PATHS, secretPaths, stripSecrets, keepSecrets, keepAccounts, groupsFor, preview, restore, missingMedia, GROUPS };
