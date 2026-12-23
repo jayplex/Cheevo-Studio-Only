@@ -997,7 +997,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, lb.search(url.searchParams.get('q') || '', 40).map(g => ({ id: g.id, title: g.title, platform: g.platform, box: !!lb.art(g, 'box') })));
       }
       if (req.method === 'GET' && p === '/api/media') {
-        const files = fs.readdirSync(MEDIA).filter(f => MEDIA_EXT.has(path.extname(f).toLowerCase())).map(f => ({ name: f, url: '/media/' + encodeURIComponent(f), size: fs.statSync(path.join(MEDIA, f)).size }));
+        const files = fs.readdirSync(MEDIA).filter(f => MEDIA_EXT.has(path.extname(f).toLowerCase())).map(f => ({ name: f, url: '/media/' + encodeURIComponent(f), ...(st => ({ size: st.size, at: Math.round(st.mtimeMs) }))(fs.statSync(path.join(MEDIA, f))) }));
         return sendJson(res, 200, files);
       }
       if (req.method !== 'POST') return sendJson(res, 404, { error: 'Unknown endpoint (or POST only)' });

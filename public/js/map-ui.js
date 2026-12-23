@@ -180,10 +180,12 @@
     const lib = card('📚 Which of my games have maps?', 'Goes through your LaunchBox library, finds each game on RetroAchievements and looks for its VGMaps maps — the same search Map & guide uses while you play. It takes a few minutes; you can keep using the app.');
     lib.insertAdjacentHTML('beforeend', '<div class="row wrap"><button class="sm primary" id="mg-lib-go">📚 Check my library</button><input id="mg-lib-f" placeholder="Filter by name or system" style="flex:1;min-width:180px"></div><div class="mgui-lib"></div>');
     let libT = null, libS = null;
+    const LIB_SORT = [['order', 'As checked'], ['name', 'Name A → Z', r => r.title], ['name-d', 'Name Z → A', r => r.title, 'desc'], ['sys', 'System', r => r.platform + ' ' + r.title], ['maps', 'Most maps', r => +r.maps || 0, 'desc']];
+    $('#mg-lib-f', lib).after(SortLists.bar('maplib', LIB_SORT, () => libDraw()));
     const libDraw = () => {
       const el = $('.mgui-lib', lib), st = libS; if (!st || st.none) { el.innerHTML = '<p class="hint">Not checked yet.</p>'; return; }
       const f = ($('#mg-lib-f', lib).value || '').toLowerCase(), hit = r => !f || (r.title + ' ' + r.platform + ' ' + (r.ra || '')).toLowerCase().includes(f);
-      const rows = (st.rows || []).filter(hit), yes = rows.filter(r => r.maps > 0), no = rows.filter(r => !r.maps);
+      const rows = SortLists.sort('maplib', LIB_SORT, (st.rows || []).filter(hit)), yes = rows.filter(r => r.maps > 0), no = rows.filter(r => !r.maps);
       const per = {}; for (const r of st.rows || []) { const p = per[r.platform] = per[r.platform] || [0, 0]; p[r.maps > 0 ? 0 : 1]++; }
       const line = r => `<li><b>${esc(r.title)}</b> <span class="hint">${esc(r.platform)}${r.ra && r.ra !== r.title ? ' · RetroAchievements: ' + esc(r.ra) : ''}${r.maps ? ` · ${r.maps} map${r.maps > 1 ? 's' : ''}: ${esc(r.labels.join(', '))}${r.maps > r.labels.length ? '…' : ''}` : r.note ? ' · ' + esc(r.note) : ''}</span></li>`;
       el.innerHTML = (st.running ? `<p>⏳ Checking… ${st.done} of ${st.total}</p>` : `<p>✅ <b>${st.withMaps}</b> of ${(st.rows || []).length} games have VGMaps maps${st.at ? ` <span class="hint">(checked ${new Date(st.at).toLocaleString()})</span>` : ''}${st.error ? ' — ⚠ ' + esc(st.error) : ''}</p>`) +

@@ -367,3 +367,11 @@ label > .key-box { margin-top: 4px; }
 .key-box > input::-ms-reveal { display: none; }
 .key-eye { position: absolute; right: 3px; top: 0; bottom: 0; margin: auto 0; height: 28px; width: 32px; padding: 0; display: grid; place-items: center; background: none; border: 0; box-shadow: none; color: var(--dim); cursor: pointer; border-radius: 6px; }
 .key-eye:hover, .key-eye[aria-pressed=true] { color: var(--text); background: rgba(127,127,127,.18); }
+
+/* ↕️ sorting (sort-lists.js) */
+.sl-bar { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; width: auto; margin: 0; white-space: nowrap; color: var(--dim); font-size: 13px; }
+.sl-bar select { width: auto; max-width: 230px; margin: 0; }
+.sl-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.sl-row input[type=search] { flex: 1; min-width: 180px; max-width: 420px; }
+th.bt-sth { cursor: pointer; user-select: none; white-space: nowrap; } th.bt-sth:hover { color: var(--text); } th.bt-sth.on { color: var(--accent); }
+th.bt-sth .bt-sarr { font-size: .8em; opacity: .55; } th.bt-sth.on .bt-sarr { opacity: 1; }

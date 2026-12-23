@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.23. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.24. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -75,6 +75,12 @@ Boxes where you type or paste a key or password (RetroAchievements, GitHub, OBS,
 
 - If you're live, the app asks first, because viewers would see the key if this window is on your stream.
 - Keys can only be shown on the computer the app runs on, opened at `localhost`.
+
+### ↕️ Sorting lists
+
+- **Lists** have a **Sort** menu: by name, newest, size, how often it's used and so on, depending on the list.
+- Sorting only changes what you see. The saved order stays as it was: pick the first choice in the menu to see it again.
+- Each list remembers your choice in that browser.
 
 ## Themes tab
 
@@ -326,6 +332,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.24** — ↕️ Sort your lists: media files (with a search box), OBS rules, the map library and the Focus tab's achievements each have a Sort menu. Sorting only changes what you see, never the saved order, and each list remembers your choice.
 - **1.35.23** — ⚡ Faster and lighter: videos in the control page only load and play while you can see them (it used to download and play every one at once), pages and OBS sources no longer download files they already have, and video files are properly closed after use.
 - **1.35.22** — 📂 Import: the overall look from “All overlays” is no longer skipped on a new PC, and the list now warns when the file has no videos, pictures and sounds in it.
 - **1.35.21** — 👁 Every box where you enter a key or password now has an eye button: click it to see the key and check it's right, click again to hide it (it hides itself after 30 seconds). It warns you first if you're live, and keys can only be shown on the computer the app runs on. 🖥️ App window on Windows: opening its icon now starts Cheevo Studio by itself, behind a new start-up screen with the big logo — no start.bat needed (the browser asks once: tick Always allow, then Open). Once it's installed, start.bat opens the app window, never a browser tab.

@@ -1354,7 +1354,10 @@
   let focusPick = 'focus'; try { focusPick = localStorage.getItem('cheevo-focus-pick') || 'focus'; } catch (e) { /* private mode */ }
   $('#focus-pick').value = focusPick;
   $('#focus-pick').onchange = e => { focusPick = e.target.value; try { localStorage.setItem('cheevo-focus-pick', focusPick); } catch (er) { /* ignore */ } renderFocus(); };
+  const ACH_SORT = [['order', 'Game order'], ['name', 'Name A → Z', a => a.title], ['pts-d', 'Most points', a => +a.points || 0, 'desc'], ['pts', 'Fewest points', a => +a.points || 0], ['left', 'Still locked first', a => a.earned ? 1 : 0], ['got', 'Unlocked first', a => a.earned ? 0 : 1],
+    ['rare', 'Rarest first', a => a.unlockRate == null || a.unlockRate === '' ? null : +a.unlockRate], ['common', 'Most common first', a => a.unlockRate == null || a.unlockRate === '' ? null : +a.unlockRate, 'desc']];
   function renderFocus() {
+    if (!$('#focus-sort')) { const t = document.createElement('div'); t.id = 'focus-sort'; t.className = 'sl-row'; t.append(SortLists.bar('focus', ACH_SORT, renderFocus)); $('#focus-grid').before(t); }
     $('#focus-mode').value = config.overlays.focus.mode;
     renderHunt(); renderGoalStatus();
     const g = state.game, grid = $('#focus-grid');
@@ -1365,7 +1368,7 @@
     const item = a => `<button class="fitem ${a.id === fid ? 'sel' : ''}${hunted.has(a.id) ? ' hunted' : ''}" data-id="${a.id}" title="${focusPick === 'hunt' ? (hunted.has(a.id) ? 'Remove from the hunt' : 'Add to the hunt') : 'Make this the Focus achievement'}"><img src="${esc(a.badge)}" class="${a.earned ? '' : 'locked'}"><div><div class="t">${esc(a.title)} · ${a.points}</div><div class="d">${esc(a.description)}</div></div>${hunted.has(a.id) ? '<span class="hunt-tag" title="In the hunt">🎯</span>' : ''}</button>`;
     grid.innerHTML = sets.map(x => {
       const list = g.achievements.filter(a => x.isCore ? !(a.setType && a.setType !== 'core') : a.setId === x.id).sort((a, b) => a.displayOrder - b.displayOrder);
-      return (sets.length > 1 ? `<h3 style="grid-column:1/-1;margin:10px 0 0">${esc(x.title)} · ${x.totals.earned}/${x.totals.count}</h3>` : '') + list.map(item).join('');
+      return (sets.length > 1 ? `<h3 style="grid-column:1/-1;margin:10px 0 0">${esc(x.title)} · ${x.totals.earned}/${x.totals.count}</h3>` : '') + SortLists.sort('focus', ACH_SORT, list).map(item).join('');
     }).join('');
     $$('.fitem', grid).forEach(b => b.onclick = async () => {
       if (focusPick === 'hunt') { await api('/api/hunt', { action: 'toggle', id: +b.dataset.id }).catch(er => toast(er.message)); return; }
@@ -1458,12 +1461,20 @@
   $('#focus-mode').onchange = e => { config.overlays.focus.mode = e.target.value; edited('overlays'); };
 
   // ============================================================ library
+  const LIB_SORT = [['name', 'Name A → Z', m => m.name], ['name-d', 'Name Z → A', m => m.name, 'desc'], ['new', 'Newest first', m => m.at || 0, 'desc'], ['old', 'Oldest first', m => m.at || 0], ['big', 'Biggest first', m => m.size, 'desc'], ['small', 'Smallest first', m => m.size],
+    ['kind', 'Kind (video, image, sound…)', m => /\.anim\.json$/i.test(m.name) ? '1' : /\.(webm|mp4|mov)$/i.test(m.name) ? '2' : /\.(mp3|wav|ogg|m4a)$/i.test(m.name) ? '4' : '3'], ['ext', 'File type', m => m.name.split('.').pop().toLowerCase()]];
+  let libFind = '';
   function renderLibrary() {
     const el = $('#library'); if (!el) return;
-    el.innerHTML = media.length ? media.map(m => {
+    if (!$('#lib-tools')) {
+      const t = document.createElement('div'); t.id = 'lib-tools'; t.className = 'sl-row'; const f = document.createElement('input'); f.type = 'search'; f.placeholder = '🔎 Find a file…'; f.setAttribute('aria-label', 'Find a file');
+      f.oninput = () => { libFind = f.value.trim().toLowerCase(); renderLibrary(); }; t.append(f, SortLists.bar('media', LIB_SORT, renderLibrary)); el.before(t);
+    }
+    const shown = SortLists.sort('media', LIB_SORT, media).filter(m => !libFind || m.name.toLowerCase().includes(libFind));
+    el.innerHTML = shown.length ? shown.map(m => {
       const v = /\.(webm|mp4|mov)$/i.test(m.name), au = /\.(mp3|wav|ogg|m4a)$/i.test(m.name);
       return `<div class="lib-item"><div class="thumb checker">${v ? `<video class="lazy-media" data-lazy="${esc(m.url)}" muted loop playsinline preload="none"></video>` : au ? `<audio class="lazy-media" data-lazy="${esc(m.url)}" preload="none" controls style="width:100%"></audio>` : `<img src="${m.url}" loading="lazy" decoding="async">`}</div><div class="lib-name">${esc(m.name)}</div><div class="row" style="margin-top:6px"><span class="hint grow" style="margin:0">${(m.size / 1024 / 1024).toFixed(2)} MB</span>${/\.(mp4|mov)$/i.test(m.name) ? `<button class="sm" data-conv="${esc(m.url)}" title="Make a WebM copy of this video (works in every browser source)">→ WebM</button>` : ''}<button class="sm danger" data-del="${esc(m.name)}">Delete</button></div></div>`;
-    }).join('') : '<p class="hint">Nothing uploaded yet.</p>';
+    }).join('') : `<p class="hint">${media.length ? 'No file matches.' : 'Nothing uploaded yet.'}</p>`;
     $$('[data-del]', el).forEach(b => b.onclick = () => deleteMedia(b.dataset.del));
     $$('[data-conv]', el).forEach(b => b.onclick = () => convertToWebm(b.dataset.conv, b));
   }

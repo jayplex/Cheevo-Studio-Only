@@ -76,7 +76,7 @@
     const sc = el('label', '', 'Switch to'); sc.appendChild(sceneSelect(r.scene, v => { r.scene = v; save(); })); row.appendChild(sc);
     const sec = el('label', '', `For (seconds)<input type="number" min="1" max="3600" value="${esc(r.seconds || 10)}">`); $('input', sec).oninput = e => { r.seconds = Math.max(1, +e.target.value || 10); save(); }; row.appendChild(sec);
     row.appendChild(btn('▶ Try', '', async () => { clearTimeout(saveT); await api('/api/config', { obs: O }); st = await api('/api/obs/fire', { id: r.id }); draw(); }));
-    row.appendChild(btn('✕', 'danger', async () => { list.splice(i, 1); save(); drawRules(); }));
+    row.appendChild(btn('✕', 'danger', async () => { list.splice(list.indexOf(r), 1); save(); drawRules(); }));
     const ex = [];
     if (r.event === 'rare') ex.push({ p: 'rareAt', l: 'Rare = at most this % of players have it', t: 'number', min: 0.1, max: 100, step: 0.1 });
     if (r.event === 'bits') ex.push({ p: 'min', l: 'Only for at least (bits)', t: 'number', min: 0 });
@@ -86,11 +86,13 @@
     if (ex.length) { const x = el('div', 'obs-extra'); for (const f of ex) x.appendChild(F(r, f)); row.appendChild(x); }
     return row;
   }
+  const RULE_SORT = [['order', 'My order'], ['event', 'What happens A → Z', r => (EVENTS.find(e => e[0] === r.event) || ['', r.event])[1]], ['scene', 'Scene A → Z', r => r.scene], ['sec-d', 'Longest first', r => +r.seconds || 10, 'desc'], ['sec', 'Shortest first', r => +r.seconds || 10], ['on', 'Switched on first', r => r.enabled === false ? 1 : 0]];
   let rulesBox = null;
   function drawRules() {
     if (!rulesBox) return; rulesBox.innerHTML = '';
     const list = O.rules = O.rules || [];
-    list.forEach((r, i) => rulesBox.appendChild(ruleRow(r, i, list)));
+    if (list.length > 1) { const b = el('div', 'sl-row'); b.appendChild(SortLists.bar('obsrules', RULE_SORT, drawRules)); rulesBox.appendChild(b); }
+    SortLists.sort('obsrules', RULE_SORT, list).forEach(r => rulesBox.appendChild(ruleRow(r, list.indexOf(r), list)));
     if (!list.length) rulesBox.appendChild(el('p', 'hint', 'No rules yet — add one below. Example: <b>👑 Mastery → “Celebration” for 15 seconds</b>.'));
   }
   function autoCard() {
