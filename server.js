@@ -4,6 +4,7 @@
 'use strict';
 
 const http = require('http');
+const { pipeline } = require('stream');
 const POLL_SECONDS = 30; // RetroAchievements is checked every 30 seconds — fixed in this edition
 const fs = require('fs');
 const path = require('path');
@@ -734,24 +735,25 @@ function writeLastAlertLabels(items) {
 // Each client is { send(event, json), ping() }: an SSE response or a WebSocket (see wsAccept below).
 const clients = new Set();
 function broadcast(event, data) {
-  const json = JSON.stringify(data);
-  for (const c of clients) c.send(event, json);
+  const json = JSON.stringify(data), shared = {}; // shared: the packed message, made once for all open pages
+  for (const c of clients) c.send(event, json, shared);
 }
 function broadcastState() { broadcast('state', snapshot()); }
 
 // Code version = newest modification time of the page files. Open pages (OBS Browser Sources included) reload
 // themselves when it changes, so an update never leaves an old page running in OBS.
-function codeVersion() {
+async function codeVersion() { // (in the background: never holds up chat, alerts or overlays)
   let v = 0;
-  const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) {
-    if (f.isDirectory()) { if (f.name !== 'fonts') walk(path.join(d, f.name)); }
-    else if (/\.(js|css|html)$/.test(f.name)) v = Math.max(v, fs.statSync(path.join(d, f.name)).mtimeMs);
+  const walk = async d => { for (const f of await fs.promises.readdir(d, { withFileTypes: true })) {
+    if (f.isDirectory()) { if (f.name !== 'fonts') await walk(path.join(d, f.name)); }
+    else if (/\.(js|css|html)$/.test(f.name)) v = Math.max(v, (await fs.promises.stat(path.join(d, f.name))).mtimeMs);
   } };
-  try { walk(PUBLIC); } catch (e) { /* keep the last known version */ }
+  try { await walk(PUBLIC); } catch (e) { return currentVersion; /* a file mid-update: look again next time */ }
   return String(Math.round(v));
 }
-let currentVersion = codeVersion();
-setInterval(() => { const v = codeVersion(); if (v !== currentVersion) { currentVersion = v; broadcast('version', { v }); } }, 5000);
+let currentVersion = '';
+const checkVersion = async () => { const v = await codeVersion(); if (v && v !== currentVersion) { currentVersion = v; broadcast('version', { v }); } setTimeout(checkVersion, 5000).unref(); };
+checkVersion();
 function broadcastConfig() { broadcast('config', publicConfig()); }
 // Tell open pages when the media folder changes (upload, delete, convert — or a file copied in by hand),
 // so every video / sound dropdown shows the new list right away.
@@ -869,20 +871,25 @@ function readBody(req, limit) {
     req.on('error', reject);
   });
 }
-// Serves files with Range support (videos need it to seek in Chromium/OBS).
+// Serves files with Range support (videos need it to seek in Chromium/OBS). Every answer carries the file's fingerprint
+// (size + time changed), so a page or OBS source that already has it gets a tiny "not changed" instead of the whole file.
 function serveFile(req, res, file) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
-    const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-    const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
-    if (range) {
-      const start = range[1] ? Number(range[1]) : 0, end = range[2] ? Number(range[2]) : st.size - 1;
-      res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 });
-      fs.createReadStream(file, { start, end }).pipe(res);
-    } else {
-      res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
-      fs.createReadStream(file).pipe(res);
+    const etag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`;
+    const head = { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', ETag: etag, 'Last-Modified': st.mtime.toUTCString() };
+    if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(etag)) { res.writeHead(304, head); return res.end(); }
+    // pipeline (not .pipe): closes the file when the browser stops a download halfway, which it often does with videos.
+    const send = opts => pipeline(fs.createReadStream(file, opts), res, () => {});
+    const m = req.headers.range && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range), ifr = req.headers['if-range'];
+    if (m && (m[1] || m[2]) && (!ifr || ifr === etag || ifr === head['Last-Modified'])) {
+      const start = m[1] ? Number(m[1]) : Math.max(0, st.size - Number(m[2])), end = m[1] && m[2] ? Math.min(Number(m[2]), st.size - 1) : st.size - 1;
+      if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+      res.writeHead(206, { ...head, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+      return send({ start, end });
     }
+    res.writeHead(200, { ...head, 'Content-Length': st.size });
+    send();
   });
 }
 function safeJoin(base, rel) {
@@ -895,7 +902,7 @@ function addClient(c, url, req, ua) {
   c.page = url.searchParams.get('page') || ''; // the overlay type (empty for the control page)
   c.embed = url.searchParams.get('embed') === '1'; // a preview inside this app's own page, not a real overlay
   c.ua = String(ua || '');
-  c.send('version', JSON.stringify({ v: currentVersion }));
+  if (currentVersion) c.send('version', JSON.stringify({ v: currentVersion }));
   c.send('update', JSON.stringify(updater.status));
   c.send('config', JSON.stringify(publicConfig()));
   c.send('state', JSON.stringify(snapshot()));
@@ -921,9 +928,14 @@ function wsAccept(req, socket) {
   socket.setNoDelay(true);
   let open = true;
   const close = () => { if (!open) return; open = false; socket.destroy(); };
-  const write = (op, buf) => { if (open && !socket.destroyed) socket.write(wsFrame(op, buf)); };
+  const raw = frame => {
+    if (!open || socket.destroyed) return;
+    if (socket.writableLength > 48 * 1048576) return close(); // a frozen page isn't reading: let it reconnect instead of filling memory
+    socket.write(frame);
+  };
+  const write = (op, buf) => raw(wsFrame(op, buf));
   const c = {
-    send: (e, json) => write(1, Buffer.from('{"e":' + JSON.stringify(e) + ',"d":' + JSON.stringify(json) + '}')),
+    send: (e, json, shared) => raw((shared && shared.ws) || (o => { if (shared) shared.ws = o; return o; })(wsFrame(1, Buffer.from('{"e":' + JSON.stringify(e) + ',"d":' + JSON.stringify(json) + '}')))),
     ping: () => write(1, Buffer.from('ping'))
   };
   let buf = Buffer.alloc(0);

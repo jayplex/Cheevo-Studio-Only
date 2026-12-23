@@ -1,12 +1,12 @@
 {
   "name": "cheevo-studio-only",
-  "version": "1.35.22",
+  "version": "1.35.23",
   "description": "RetroAchievements tracker with OBS overlays and a customizable achievement alert designer — tracker-only edition",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "mock": "node test/mock-ra.js",
-    "test": "node --test test/settings-import.test.js test/key-reveal.test.js test/app-window.test.js test/map-player.test.js test/map-look.test.js test/backup-media.test.js test/map-locate.test.js test/map-follow.test.js test/map-library.test.js test/map-guide.test.js test/map-heat.test.js test/map-target.test.js test/map-stitch.test.js",
+    "test": "node --test test/file-serving.test.js test/settings-import.test.js test/key-reveal.test.js test/app-window.test.js test/map-player.test.js test/map-look.test.js test/backup-media.test.js test/map-locate.test.js test/map-follow.test.js test/map-library.test.js test/map-guide.test.js test/map-heat.test.js test/map-target.test.js test/map-stitch.test.js",
     "test:here": "python3 test/map_here_browser.py",
     "test:target": "python3 test/map_target_browser.py",
     "test:stitch": "python3 test/map_stitch_browser.py"
@@ -20,6 +20,7 @@
     "branch": "main"
   },
   "cheevoChanges": {
+    "1.35.23": "\u26a1 Faster and lighter: videos in the control page only load and play while you can see them (it used to download and play every one at once), pages and OBS sources no longer download files they already have, and video files are properly closed after use.",
     "1.35.22": "\ud83d\udcc2 Import: the overall look from \u201cAll overlays\u201d is no longer skipped on a new PC, and the list now warns when the file has no videos, pictures and sounds in it.",
     "1.35.21": "\ud83d\udc41 Every box where you enter a key or password now has an eye button: click it to see the key and check it's right, click again to hide it (it hides itself after 30 seconds). It warns you first if you're live, and keys can only be shown on the computer the app runs on. \ud83d\udda5\ufe0f App window on Windows: opening its icon now starts Cheevo Studio by itself, behind a new start-up screen with the big logo \u2014 no start.bat needed (the browser asks once: tick Always allow, then Open). Once it's installed, start.bat opens the app window, never a browser tab.",
     "1.35.20": "\ud83d\udda5\ufe0f Fixed: the installed app window couldn't be dragged \u2014 it hid its title bar. It now has a normal title bar again (if your installed window still has none, click the \u02c5 arrow at its top right to show it, or reinstall the app). When the title bar is hidden, you can drag the window by the app's top bar.",

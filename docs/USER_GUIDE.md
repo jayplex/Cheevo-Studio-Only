@@ -1,6 +1,6 @@
 # Cheevo Studio (Tracker edition) — User Guide
 
-*Guide for version 1.35.22. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
+*Guide for version 1.35.23. The guide is updated with every release; the copy in your app folder (`docs/USER_GUIDE.md`) matches the version you have installed.*
 
 Cheevo Studio tracks your RetroAchievements progress while you play and turns it into stream graphics: unlock alerts and overlays. This is the **tracker-only edition**: it has the Setup, Themes, Alerts, Overlays, Focus, Media and Guide tabs, all about tracking RetroAchievements on stream. Everything runs on your own PC and shows up in OBS (or Streamlabs, Meld, or any app with a **Browser Source**).
 
@@ -326,6 +326,7 @@ It still works if OBS runs as administrator. If Windows Firewall asks about OBS,
 
 The change list is shown on the Setup tab after each update.
 
+- **1.35.23** — ⚡ Faster and lighter: videos in the control page only load and play while you can see them (it used to download and play every one at once), pages and OBS sources no longer download files they already have, and video files are properly closed after use.
 - **1.35.22** — 📂 Import: the overall look from “All overlays” is no longer skipped on a new PC, and the list now warns when the file has no videos, pictures and sounds in it.
 - **1.35.21** — 👁 Every box where you enter a key or password now has an eye button: click it to see the key and check it's right, click again to hide it (it hides itself after 30 seconds). It warns you first if you're live, and keys can only be shown on the computer the app runs on. 🖥️ App window on Windows: opening its icon now starts Cheevo Studio by itself, behind a new start-up screen with the big logo — no start.bat needed (the browser asks once: tick Always allow, then Open). Once it's installed, start.bat opens the app window, never a browser tab.
 - **1.35.20** — 🖥️ Fixed: the installed app window couldn't be dragged — it hid its title bar. It now has a normal title bar again (if your installed window still has none, click the ˅ arrow at its top right to show it, or reinstall the app). When the title bar is hidden, you can drag the window by the app's top bar.
